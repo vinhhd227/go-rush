@@ -1,0 +1,30 @@
+[package]
+name = "gorush-macos"
+version = "0.1.0-beta.3"
+edition = "2021"
+license = "MIT"
+description = "Gõ Rush - Vietnamese input method for macOS"
+
+[[bin]]
+name = "gorush-macos"
+path = "src/main.rs"
+
+[features]
+# `GoRush --check-typing`, for scripts/checks/typing.sh. Never in a release.
+check = []
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gorush-app = { path = "../app" }
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-application-services = { version = "0.3", default-features = false, features = [
+    "std",
+    "AXError",
+    "AXUIElement",
+    "HIServices",
+    "libc",
+] }
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-foundation = "0.3"
+block2 = "0.6"

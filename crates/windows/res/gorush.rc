@@ -1,0 +1,31 @@
+#pragma code_page(65001)
+
+#include "settings.rc"
+#include "update.rc"
+
+// Explorer shows 1 for the exe; the tray uses the others
+1 ICON "gorush.ico"
+2 ICON "vi.ico"
+3 ICON "en.ico"
+1 24 "gorush.manifest"
+
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "042A04B0"
+        BEGIN
+            VALUE "FileDescription", "Gõ Rush"
+            VALUE "ProductName", "Gõ Rush"
+            VALUE "FileVersion", "0.1.0-beta.3"
+            VALUE "ProductVersion", "0.1.0-beta.3"
+            VALUE "OriginalFilename", "GoRush.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x042A, 0x04B0
+    END
+END

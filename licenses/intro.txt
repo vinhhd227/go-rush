@@ -1,0 +1,15 @@
+PHẦN CỦA NGƯỜI KHÁC TRONG GÕ RUSH
+
+Tệp này do crates/app/examples/third_party.rs tạo ra. Đừng sửa tay.
+
+Từ điển
+  Tiếng Anh: đếm từ các câu của Tatoeba (https://tatoeba.org), CC BY 2.0 FR,
+  https://creativecommons.org/licenses/by/2.0/fr/
+  Tiếng Việt: đếm từ các câu của Tatoeba và Wikipedia tiếng Việt
+  (https://vi.wikipedia.org), do OPUS (https://opus.nlpl.eu) gom lại, CC BY-SA 4.0,
+  https://creativecommons.org/licenses/by-sa/4.0/
+  Hai tệp từ điển ở crates/engine/data trong mã nguồn, giữ các giấy phép này.
+
+Thư viện
+  Mỗi phần sau là các thư viện có chung một văn bản giấy phép. Thư viện nào cho
+  chọn giữa nhiều giấy phép thì Gõ Rush dùng theo MIT.

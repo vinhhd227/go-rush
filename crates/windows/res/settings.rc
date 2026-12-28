@@ -1,0 +1,193 @@
+// The settings window, filled in by src/settings/mod.rs, which has the same ids. What most people
+// want to change is on the first page, what takes knowing how the engine works on DIALOG_ADVANCED.
+// The check boxes are drawn as switches, by src/settings/switch.rs, in the colors of src/theme.rs.
+
+#include <windows.h>
+#include <commctrl.h>
+
+#define DIALOG_MAIN 100
+#define DIALOG_BASIC 101
+#define DIALOG_SHORTCUTS 102
+#define DIALOG_APPS 103
+#define DIALOG_ADVANCED 104
+#define DIALOG_ABOUT 105
+#define DIALOG_CHECKUP 106
+
+#define VIETNAMESE 201
+#define TABS 202
+#define STATUS 203
+#define STATUS_ACTION 204
+
+#define TELEX 300
+#define VNI 301
+#define MODERN_TONE 302
+#define OLD_TONE 303
+#define HOTKEY 304
+#define START_WITH_SYSTEM 305
+#define CAPITALIZE 306
+#define SOUND 307
+#define CHECK_UPDATES 308
+
+#define EXPAND 400
+#define EXPAND_IN_ENGLISH 401
+#define TRIGGER 402
+#define TEXT_FIELD 403
+#define SAVE 404
+#define SHORTCUTS 405
+#define REMOVE 406
+#define IMPORT 407
+#define EXPORT 408
+
+#define REMEMBER_APPS 500
+#define APPS 501
+#define APP_VIETNAMESE 502
+#define APP_ENGLISH 503
+#define APP_FORGET 504
+
+#define CHECK_SPELLING 600
+#define RESTORE_ENGLISH 601
+#define FOREIGN_CONSONANTS 602
+#define ESC_RESTORES 603
+#define W_TYPES_U 604
+#define BRACKETS 605
+#define RESET 606
+#define OPEN_FILE 607
+#define QUIT 608
+#define ACCEPT_SENT_KEYS 609
+#define TAKE_BACK 610
+
+#define VERSION_TEXT 700
+#define SOURCE_PAGE 701
+#define UPDATE 702
+#define LOGO 703
+#define NAME 704
+#define HOME_PAGE 705
+#define NEWS 706
+
+#define FINDINGS 900
+#define CHECK_AGAIN 901
+#define COPY_REPORT 902
+#define REPORT_PROBLEM 903
+
+#define PAGE_STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD
+#define LIST_STYLE LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP
+
+DIALOG_MAIN DIALOGEX 0, 0, 320, 240
+STYLE DS_SETFONT | DS_CENTER | DS_SETFOREGROUND | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "Cài đặt Gõ Rush"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    CONTROL "", TABS, WC_TABCONTROL, WS_TABSTOP | WS_CLIPSIBLINGS, 10, 8, 300, 202
+    LTEXT "", STATUS, 10, 221, 174, 17, SS_NOPREFIX
+    PUSHBUTTON "", STATUS_ACTION, 190, 218, 62, 14, NOT WS_VISIBLE
+    PUSHBUTTON "Đóng", IDCANCEL, 258, 218, 52, 14
+END
+
+DIALOG_BASIC DIALOGEX 0, 0, 292, 180
+STYLE PAGE_STYLE
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    AUTOCHECKBOX "Gõ tiếng Việt", VIETNAMESE, 10, 10, 272, 12
+    CONTROL "", -1, "STATIC", SS_ETCHEDHORZ, 10, 29, 272, 1
+    LTEXT "Kiểu gõ:", -1, 10, 40, 70, 8
+    AUTORADIOBUTTON "Telex (gõ as ra á)", TELEX, 84, 39, 88, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "VNI (gõ a1 ra á)", VNI, 178, 39, 104, 10
+    LTEXT "Đặt dấu:", -1, 10, 58, 70, 8, WS_GROUP
+    AUTORADIOBUTTON "Kiểu mới (hoà)", MODERN_TONE, 84, 57, 88, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Kiểu cũ (hòa)", OLD_TONE, 178, 57, 104, 10
+    LTEXT "Chuyển Việt/Anh:", -1, 10, 77, 70, 8, WS_GROUP
+    COMBOBOX HOTKEY, 84, 75, 72, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "hoặc nhấp biểu tượng ở khay", -1, 162, 77, 120, 8
+    CONTROL "", -1, "STATIC", SS_ETCHEDHORZ, 10, 98, 272, 1
+    AUTOCHECKBOX "Khởi động cùng máy tính", START_WITH_SYSTEM, 10, 107, 272, 12
+    AUTOCHECKBOX "Tự viết hoa đầu câu", CAPITALIZE, 10, 124, 272, 12
+    AUTOCHECKBOX "Âm báo khi chuyển Việt/Anh", SOUND, 10, 141, 272, 12
+    AUTOCHECKBOX "Tự kiểm tra bản mới mỗi ngày, hỏi trước khi cập nhật", CHECK_UPDATES, 10, 158, 272, 12
+END
+DIALOG_SHORTCUTS DIALOGEX 0, 0, 292, 180
+STYLE PAGE_STYLE
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    AUTOCHECKBOX "Bật gõ tắt: gõ chữ tắt rồi bấm dấu cách, Enter hoặc dấu câu", EXPAND, 10, 7, 272, 12
+    AUTOCHECKBOX "Dùng cả khi đang gõ tiếng Anh", EXPAND_IN_ENGLISH, 20, 22, 262, 12
+    LTEXT "Chữ tắt", -1, 10, 39, 50, 8
+    EDITTEXT TRIGGER, 10, 49, 54, 13, ES_AUTOHSCROLL
+    LTEXT "Nội dung", -1, 70, 39, 100, 8
+    EDITTEXT TEXT_FIELD, 70, 49, 156, 13, ES_AUTOHSCROLL
+    PUSHBUTTON "Thêm", SAVE, 232, 48, 50, 14
+    CONTROL "Bảng gõ tắt", SHORTCUTS, WC_LISTVIEW, LIST_STYLE, 10, 69, 272, 86
+    PUSHBUTTON "Xóa", REMOVE, 10, 161, 44, 14
+    PUSHBUTTON "Nhập từ tệp…", IMPORT, 60, 161, 60, 14
+    PUSHBUTTON "Xuất ra tệp…", EXPORT, 126, 161, 60, 14
+    LTEXT "Dùng được bảng của UniKey", -1, 192, 164, 94, 8
+END
+
+DIALOG_APPS DIALOGEX 0, 0, 292, 180
+STYLE PAGE_STYLE
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    AUTOCHECKBOX "Nhớ Việt/Anh riêng cho từng ứng dụng", REMEMBER_APPS, 10, 7, 272, 12
+    LTEXT "Chuyển Việt/Anh khi đang ở ứng dụng nào thì ứng dụng đó tự vào danh sách. Lần sau quay lại, Gõ Rush dùng đúng lựa chọn này.", -1, 10, 23, 226, 18
+    CONTROL "Ứng dụng đã nhớ", APPS, WC_LISTVIEW, LIST_STYLE, 10, 48, 272, 107
+    PUSHBUTTON "Tiếng Việt", APP_VIETNAMESE, 10, 161, 54, 14
+    PUSHBUTTON "Tiếng Anh", APP_ENGLISH, 70, 161, 54, 14
+    PUSHBUTTON "Quên", APP_FORGET, 130, 161, 44, 14
+END
+
+DIALOG_ADVANCED DIALOGEX 0, 0, 292, 180
+STYLE PAGE_STYLE
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX "Chính tả và tiếng Anh", -1, 10, 2, 272, 82
+    AUTOCHECKBOX "Kiểm tra chính tả: chỉ bỏ dấu cho từ có thể là tiếng Việt", CHECK_SPELLING, 18, 11, 256, 12
+    AUTOCHECKBOX "Tự trả lại từ tiếng Anh (expect, không phải ẽxpect)", RESTORE_ENGLISH, 28, 25, 246, 12
+    AUTOCHECKBOX "Cho phép phụ âm đầu z, w, j, f (gõ zas ra zá)", FOREIGN_CONSONANTS, 18, 39, 256, 12
+    AUTOCHECKBOX "Bấm Backspace ngay sau dấu cách để lấy lại chữ vừa bị đổi", TAKE_BACK, 18, 53, 256, 12
+    AUTOCHECKBOX "Bấm Esc để trả lại phím đã gõ (việt thành vieetj)", ESC_RESTORES, 18, 67, 256, 12
+    GROUPBOX "Chỉ với kiểu gõ Telex", -1, 10, 86, 272, 41
+    AUTOCHECKBOX "Gõ w ra ư (tắt thì vẫn gõ được uw ra ư, ow ra ơ)", W_TYPES_U, 18, 95, 256, 12
+    AUTOCHECKBOX "Gõ [ ra ơ, ] ra ư", BRACKETS, 18, 109, 256, 12
+    GROUPBOX "Hệ thống", -1, 10, 130, 272, 47
+    AUTOCHECKBOX "Nhận cả phím từ điều khiển máy từ xa và bàn phím ảo", ACCEPT_SENT_KEYS, 18, 140, 256, 12
+    PUSHBUTTON "Khôi phục mặc định", RESET, 18, 157, 82, 14
+    PUSHBUTTON "Mở tệp cài đặt", OPEN_FILE, 106, 157, 80, 14
+    PUSHBUTTON "Thoát Gõ Rush", QUIT, 192, 157, 82, 14
+END
+
+DIALOG_CHECKUP DIALOGEX 0, 0, 292, 180
+STYLE PAGE_STYLE
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT "Gõ không ra tiếng Việt, sai hay mất chữ? Xem những dòng có dấu ! trước.", -1, 10, 10, 272, 8
+    LTEXT "", FINDINGS, 10, 26, 272, 100, SS_NOPREFIX
+    PUSHBUTTON "Kiểm tra lại", CHECK_AGAIN, 10, 132, 64, 14
+    PUSHBUTTON "Chép thông tin máy", COPY_REPORT, 80, 132, 82, 14
+    PUSHBUTTON "Báo lỗi trên GitHub", REPORT_PROBLEM, 168, 132, 82, 14
+    LTEXT "Khi báo lỗi, dán kèm thông tin máy. Thông tin này không có chữ bạn đã gõ, bảng gõ tắt hay tên ứng dụng.", -1, 10, 153, 272, 18
+END
+
+DIALOG_ABOUT DIALOGEX 0, 0, 292, 180
+STYLE PAGE_STYLE
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    ICON 1, LOGO, 10, 11, 28, 26, SS_CENTERIMAGE
+    LTEXT "Gõ Rush", NAME, 46, 7, 140, 13
+    LTEXT "Bộ gõ tiếng Việt cho Windows", -1, 46, 23, 148, 8
+    LTEXT "", VERSION_TEXT, 46, 33, 148, 8
+    PUSHBUTTON "Kiểm tra bản mới", UPDATE, 200, 17, 82, 14
+    CONTROL "", -1, "STATIC", SS_ETCHEDHORZ, 10, 49, 272, 1
+    LTEXT "Chữ bạn gõ không rời khỏi máy: Gõ Rush chỉ vào mạng để tìm và tải bản mới.", -1, 10, 58, 272, 8
+    LTEXT "Miễn phí, mã nguồn mở theo giấy phép MIT.", -1, 10, 70, 272, 8
+    PUSHBUTTON "Trang Gõ Rush", HOME_PAGE, 10, 84, 72, 14
+    PUSHBUTTON "Có gì mới", NEWS, 88, 84, 72, 14
+    CONTROL "", -1, "STATIC", SS_ETCHEDHORZ, 10, 109, 272, 1
+    LTEXT "Ghép chữ bằng bamboo-core, © 2018 Luong Thanh Lam, © 2024 nguien, giấy phép MIT. Từ điển đếm từ Tatoeba (CC BY) và Wikipedia (CC BY-SA).", -1, 10, 118, 272, 18
+    PUSHBUTTON "Trang bamboo-core", SOURCE_PAGE, 10, 141, 82, 14
+END

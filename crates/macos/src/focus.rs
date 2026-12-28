@@ -1,0 +1,259 @@
+//! Which app and field the keys go to, and how that app wants its text
+
+use std::cell::RefCell;
+use std::ptr::{null, NonNull};
+use std::time::Duration;
+
+use objc2_app_kit::{NSRunningApplication, NSWorkspace};
+use objc2_application_services::{AXError, AXUIElement};
+use objc2_core_foundation::{CFRetained, CFString, CFType};
+
+/// Waits between the parts of a replacement, for apps that lose or reorder parts of a burst
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pace {
+    pub backspace: Duration,
+    pub before_text: Duration,
+    pub text: Duration,
+}
+
+impl Pace {
+    const fn millis(backspace: u64, before_text: u64, text: u64) -> Self {
+        Self {
+            backspace: Duration::from_millis(backspace),
+            before_text: Duration::from_millis(before_text),
+            text: Duration::from_millis(text),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Style {
+    pub pace: Pace,
+    /// The field completes what is typed and keeps the completion selected
+    pub address_bar: bool,
+}
+
+/// Programs that read keys themselves may take Backspaces and text that come in one read for a
+/// paste. As measured in Windows Terminal; not measured on macOS yet.
+const TERMINAL: Pace = Pace::millis(4, 16, 4);
+/// Pages with their own editor handle each key in JavaScript
+const WEB: Pace = Pace::millis(3, 8, 3);
+
+const TERMINALS: &[&str] = &[
+    "com.apple.Terminal",
+    "com.googlecode.iterm2",
+    "com.mitchellh.ghostty",
+    "net.kovidgoyal.kitty",
+    "org.alacritty",
+    "com.github.wez.wezterm",
+    "dev.warp.Warp-Stable",
+    "co.zeit.hyper",
+    "org.tabby",
+    "com.raphaelamorim.rio",
+    // Editors with a built-in terminal
+    "com.microsoft.VSCode",
+    "com.microsoft.VSCodeInsiders",
+    "com.todesktop.230313mzl4w4u92", // Cursor
+    "com.exafunction.windsurf",
+];
+
+/// Also their beta versions, whose names go on after these
+const BROWSERS: &[&str] = &[
+    "com.apple.Safari",
+    "com.google.Chrome",
+    "com.microsoft.edgemac",
+    "com.brave.Browser",
+    "com.vivaldi.Vivaldi",
+    "com.operasoftware.Opera",
+    "com.coccoc.Coccoc",
+    "company.thebrowser.Browser", // Arc
+    "org.chromium.Chromium",
+    "org.mozilla.firefox",
+    "app.zen-browser.zen",
+];
+
+/// Completes like an address bar, and has no pages
+const SPOTLIGHT: &str = "com.apple.Spotlight";
+
+/// `in_page` can be slow to find out, so it is only asked when needed
+fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> Style {
+    if TERMINALS.contains(&bundle) {
+        Style {
+            pace: TERMINAL,
+            address_bar: false,
+        }
+    } else if BROWSERS.iter().any(|browser| bundle.starts_with(browser)) {
+        Style {
+            pace: WEB,
+            address_bar: !in_page(),
+        }
+    } else if bundle == SPOTLIGHT {
+        Style {
+            pace: WEB,
+            address_bar: true,
+        }
+    } else if is_electron {
+        Style {
+            pace: WEB,
+            address_bar: false,
+        }
+    } else {
+        Style::default()
+    }
+}
+
+thread_local! {
+    /// Of the field typed in, until another one may have the focus
+    static STYLE: RefCell<Option<Style>> = const { RefCell::new(None) };
+}
+
+/// A click, Tab, ⌘L, another app...
+pub fn field_may_have_changed() {
+    STYLE.set(None);
+}
+
+pub fn style() -> Style {
+    if let Some(style) = STYLE.with_borrow(|style| *style) {
+        return style;
+    }
+    let style = find_style();
+    STYLE.set(Some(style));
+    style
+}
+
+fn find_style() -> Style {
+    let element = focused_element();
+    // Spotlight takes keys without being in front
+    let app = element
+        .as_deref()
+        .and_then(process_of)
+        .and_then(NSRunningApplication::runningApplicationWithProcessIdentifier)
+        .or_else(|| NSWorkspace::sharedWorkspace().frontmostApplication());
+    let Some(app) = app else {
+        return Style::default();
+    };
+    let bundle = app.bundleIdentifier().map(|id| id.to_string());
+    let is_electron = app
+        .bundleURL()
+        .and_then(|url| url.to_file_path())
+        .is_some_and(|path| {
+            path.join("Contents/Frameworks/Electron Framework.framework")
+                .exists()
+        });
+    style_of(&bundle.unwrap_or_default(), is_electron, || {
+        // When in doubt, a page: in a full field the extra Backspace would delete a letter
+        element.is_none_or(in_page)
+    })
+}
+
+/// The name of the app in front, as its file is called in Finder: unlike the name shown, it is the
+/// same in every language
+pub fn app_in_front() -> Option<String> {
+    let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+    if app.processIdentifier() == std::process::id() as i32 {
+        return None;
+    }
+    let file = app.bundleURL().and_then(|url| url.to_file_path());
+    let name = file
+        .and_then(|file| Some(file.file_stem()?.to_string_lossy().into_owned()))
+        .or_else(|| Some(app.localizedName()?.to_string()))?;
+    // Our own settings
+    (name != "GoRush" && name != "gorush-macos").then_some(name)
+}
+
+fn focused_element() -> Option<CFRetained<AXUIElement>> {
+    // SAFETY: plain calls; the time also counts for every element found from here
+    let system = unsafe {
+        let system = AXUIElement::new_system_wide();
+        // The user's key is waiting
+        system.set_messaging_timeout(0.1);
+        system
+    };
+    attribute(&system, "AXFocusedUIElement")?.downcast().ok()
+}
+
+fn process_of(element: &AXUIElement) -> Option<i32> {
+    let mut id = 0;
+    // SAFETY: `id` outlives the call
+    let result = unsafe { element.pid(NonNull::from(&mut id)) };
+    (result == AXError::Success).then_some(id)
+}
+
+/// Whether it is part of a web page, rather than of the browser around it
+fn in_page(mut element: CFRetained<AXUIElement>) -> bool {
+    // The parts of a browser itself are not nested as deep
+    for _ in 0..16 {
+        match role(&element).as_deref() {
+            Some("AXWebArea") | None => return true,
+            Some("AXWindow" | "AXApplication") => return false,
+            Some(_) => {}
+        }
+        let parent = attribute(&element, "AXParent").and_then(|parent| parent.downcast().ok());
+        match parent {
+            Some(parent) => element = parent,
+            None => return true,
+        }
+    }
+    true
+}
+
+fn role(element: &AXUIElement) -> Option<String> {
+    let role = attribute(element, "AXRole")?.downcast::<CFString>().ok()?;
+    Some(role.to_string())
+}
+
+fn attribute(element: &AXUIElement, name: &str) -> Option<CFRetained<CFType>> {
+    let mut value: *const CFType = null();
+    // SAFETY: `value` outlives the call, which gives us what it points to
+    unsafe {
+        let name = CFString::from_str(name);
+        let result = element.copy_attribute_value(&name, NonNull::from(&mut value));
+        if result != AXError::Success {
+            return None;
+        }
+        NonNull::new(value.cast_mut()).map(|value| CFRetained::from_raw(value))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ordinary_apps_get_one_burst() {
+        let never = || panic!("asked for nothing");
+        assert_eq!(
+            style_of("com.apple.TextEdit", false, never),
+            Style::default()
+        );
+        assert_eq!(style_of("", false, never), Style::default());
+    }
+
+    #[test]
+    fn only_browsers_and_spotlight_complete() {
+        for browser in [
+            "com.apple.Safari",
+            "com.google.Chrome.beta",
+            "org.mozilla.firefox",
+        ] {
+            assert!(style_of(browser, false, || false).address_bar);
+            assert!(!style_of(browser, false, || true).address_bar);
+        }
+        assert!(style_of(SPOTLIGHT, false, || true).address_bar);
+        assert!(!style_of("com.tinyspeck.slackmacgap", true, || false).address_bar);
+    }
+
+    #[test]
+    fn terminals_are_the_slowest() {
+        assert_eq!(
+            style_of("com.apple.Terminal", false, || true).pace,
+            TERMINAL
+        );
+        // An editor first, then Electron
+        assert_eq!(
+            style_of("com.microsoft.VSCode", true, || true).pace,
+            TERMINAL
+        );
+        assert_eq!(style_of("com.vng.zalo", true, || true).pace, WEB);
+    }
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">G&#245; Rush - GR keys, small</title>
+  <defs>
+    <rect id="g" x="-43" y="-28" width="42" height="56" rx="8" transform="matrix(.92 -.2 .26 .9 0 0)"/>
+    <rect id="r" x="1" y="-28" width="42" height="56" rx="8" transform="matrix(.92 -.2 .26 .9 0 0)"/>
+  </defs>
+  <g transform="translate(64 60) scale(1.38)">
+    <g fill="#0F3578"><use xlink:href="#r" y="2"/><use xlink:href="#r" y="4"/><use xlink:href="#r" y="6"/><use xlink:href="#r" y="8"/></g>
+    <use xlink:href="#r" fill="#2F74E2"/>
+    <g fill="#7E2A0C"><use xlink:href="#g" y="2"/><use xlink:href="#g" y="4"/><use xlink:href="#g" y="6"/><use xlink:href="#g" y="8"/></g>
+    <use xlink:href="#g" fill="#F0602A"/>
+    <g transform="matrix(.92 -.2 .26 .9 0 0)" fill="none" stroke="#FFFDF7" stroke-width="8" stroke-linejoin="round">
+      <path d="M-13.5-8.9A11 14 0 1 0-11.5 4V1H-21"/>
+      <path d="M13 18V-14H24a8.5 9 0 0 1 0 18H13M23 4l9 14"/>
+    </g>
+  </g>
+</svg>

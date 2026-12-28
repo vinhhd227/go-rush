@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">G&#245; Rush - English</title>
+  <defs>
+    <linearGradient id="blue" x1=".1" x2=".6" y2="1"><stop stop-color="#559BFA"/><stop offset="1" stop-color="#1B5FD0"/></linearGradient>
+    <linearGradient id="blue-side" x2="0" y1=".3" y2="1"><stop stop-color="#1C54AE"/><stop offset="1" stop-color="#0A2453"/></linearGradient>
+    <linearGradient id="edge" x1="0" x2=".7" y2="1"><stop stop-color="#fff" stop-opacity=".85"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity=".4"/></linearGradient>
+    <linearGradient id="dish" x1=".2" x2=".5" y2="1"><stop stop-color="#000" stop-opacity=".06"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
+  </defs>
+  <g transform="translate(64 52) scale(2.56) matrix(.9 -.26 .4 .74 0 0)">
+    <g transform="translate(0 0)">
+      <path d="M-20.267 -15.952l-5.195 11.688a8.5 8.5 0 0 0 -0.733 3.452v25a8.5 8.5 0 0 0 8.5 8.5h25a8.5 8.5 0 0 0 7.767 -5.048l5.195 -11.688z" fill="url(#blue-side)"/>
+      <rect x="-21" y="-21" width="42" height="42" rx="8.5" fill="url(#blue)"/>
+      <rect x="-18.4" y="-18.4" width="36.8" height="36.8" rx="6.7" fill="url(#dish)"/>
+      <rect x="-20.65" y="-20.65" width="41.3" height="41.3" rx="8.15" fill="none" stroke="url(#edge)" stroke-width=".7"/>
+      <path d="M-9-12.5H9.5v5.7H-2.6v4H8v5.6H-2.6v4H9.5v5.7H-9z" fill="#FFFDF7"/>
+    </g>
+  </g>
+</svg>

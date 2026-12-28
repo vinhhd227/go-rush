@@ -1,0 +1,23 @@
+// The window about a new version, filled in by src/update/mod.rs, which has the same ids
+
+#define DIALOG_UPDATE 110
+
+#define HEADLINE 800
+#define CHANGES 801
+#define PROGRESS 802
+#define SKIP 803
+#define INSTALL 804
+
+DIALOG_UPDATE DIALOGEX 0, 0, 300, 220
+STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "Cập nhật Gõ Rush"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT "", HEADLINE, 10, 10, 280, 27, SS_NOPREFIX
+    EDITTEXT CHANGES, 10, 40, 280, 140, ES_MULTILINE | ES_READONLY | WS_VSCROLL
+    CONTROL "", PROGRESS, "msctls_progress32", 0, 10, 185, 280, 6
+    PUSHBUTTON "Bỏ qua bản này", SKIP, 10, 198, 72, 14
+    PUSHBUTTON "Cập nhật", INSTALL, 158, 198, 64, 14
+    DEFPUSHBUTTON "Để sau", IDCANCEL, 228, 198, 62, 14
+END

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">G&#245; Rush - English, small</title>
+  <defs>
+    <rect id="cap" x="-21" y="-21" width="42" height="42" rx="8" transform="matrix(.92 -.2 .26 .9 0 0)"/>
+    <g id="cap3"><use xlink:href="#cap" y="1"/><use xlink:href="#cap" y="2"/><use xlink:href="#cap" y="3"/></g>
+  </defs>
+  <g transform="translate(64 57) scale(2.6)">
+    <g fill="#0F3578"><use xlink:href="#cap3" y="3"/><use xlink:href="#cap3"/></g>
+    <use xlink:href="#cap" fill="#2F74E2"/>
+    <path d="M-12-15.5h24v7.5H-2.5v4.2H10v7.600H-2.5V8H12v7.5h-24z" transform="matrix(.92 -.2 .26 .9 0 0)" fill="#FFFDF7"/>
+  </g>
+</svg>
