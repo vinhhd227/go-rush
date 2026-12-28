@@ -10,7 +10,8 @@ CÀI ĐẶT
 3. macOS báo không kiểm tra được ứng dụng, vì bản thử chưa đăng ký với Apple.
    Bấm Xong (Done), rồi mở Cài đặt hệ thống > Quyền riêng tư & Bảo mật, kéo
    xuống cuối trang, bấm Vẫn mở (Open Anyway). Nút này chỉ hiện khoảng một giờ
-   sau lần mở bị chặn. Chỉ làm vậy khi tệp lấy đúng từ người phát hành Gõ Rush.
+   sau lần mở bị chặn. Chỉ làm vậy khi tệp tải từ trang phát hành của Gõ Rush:
+   https://github.com/vinhhd227/go-rush/releases
 4. Cho phép Gõ Rush nhận phím và gõ chữ: nhấp biểu tượng Gõ Rush trên thanh
    menu, chọn Cho phép…, rồi làm theo bản macOS đang dùng:
 
@@ -61,8 +62,9 @@ dùng nữa.
 
 BÁO LỖI
 
-Nhắn người gửi bản thử này cho bạn. Xin ghi rõ: bản macOS, ứng dụng đang gõ,
-kiểu gõ (Telex hay VNI), các phím đã bấm và chữ hiện ra.
+https://github.com/vinhhd227/go-rush/issues
+Xin ghi rõ: bản macOS, ứng dụng đang gõ, kiểu gõ (Telex hay VNI), các phím đã
+bấm và chữ hiện ra.
 
 GIẤY PHÉP
 
