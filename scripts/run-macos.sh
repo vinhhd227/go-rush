@@ -3,7 +3,8 @@
 # scripts/package-macos.sh.
 #
 # Phải là .app: chạy trần từ Terminal thì macOS đòi quyền Trợ năng cho Terminal chứ không phải cho Gõ Rush.
-# Quyền gắn với đúng bản đã ký, nên build ra bản khác thì phải tắt rồi bật lại Gõ Rush trong Cài đặt hệ thống.
+# Có chứng chỉ tự ký "GoRush Signing" trong keychain thì macOS nhận ra app qua các bản build, chỉ phải cấp quyền một lần.
+# Không có thì ký tạm: quyền gắn với đúng bản đó, build ra bản khác thì phải xóa Gõ Rush khỏi danh sách quyền rồi cấp lại.
 #
 # Dùng: scripts/run-macos.sh [--no-open]
 set -euo pipefail
@@ -15,13 +16,14 @@ exe="$app/Contents/MacOS/GoRush"
 plist="$app/Contents/Info.plist"
 icon=crates/macos/res/gorush.icns
 app_icon="$app/Contents/Resources/gorush.icns"
+identity="$(security find-identity -p codesigning | sed -n 's/.*) \([0-9A-F]*\) "GoRush Signing".*/\1/p' | sed -n 1p)"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/macos/Cargo.toml | head -1)"
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 sed "s/{version}/$version/" crates/macos/res/Info.plist > "$plist.new"
 # Không đổi gì thì không ký lại, để giữ quyền đã cấp
 if ! cmp -s target/release/gorush-macos target/GoRush.built || ! cmp -s "$plist.new" "$plist" ||
-    ! cmp -s "$icon" "$app_icon"; then
+    ! cmp -s "$icon" "$app_icon" || [[ "$(cat target/GoRush.signed 2>/dev/null)" != "${identity:--}" ]]; then
     if pgrep -qf "$PWD/$exe"; then
         rm "$plist.new"
         echo "Gõ Rush đang chạy. Thoát từ biểu tượng trên thanh menu rồi chạy lại lệnh này." >&2
@@ -31,9 +33,14 @@ if ! cmp -s target/release/gorush-macos target/GoRush.built || ! cmp -s "$plist.
     cp "$icon" "$app_icon"
     rm -f "$exe"
     cp target/release/gorush-macos "$exe"
-    codesign --force --sign - "$app"
+    codesign --force --sign "${identity:--}" "$app"
     cp target/release/gorush-macos target/GoRush.built
-    echo "Bản mới: $app (cần cấp lại quyền Trợ năng)"
+    echo "${identity:--}" > target/GoRush.signed
+    if [[ -n "$identity" ]]; then
+        echo "Bản mới: $app"
+    else
+        echo "Bản mới: $app (ký tạm, cần cấp lại quyền Trợ năng)"
+    fi
 else
     rm "$plist.new"
 fi

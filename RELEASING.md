@@ -10,6 +10,12 @@
    dùng trước khi cập nhật.
 4. Gửi thư mục `winget` lên [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).
 
+## Chữ ký macOS
+
+`scripts/package-macos.sh` ký bằng chứng chỉ self-signed `GoRush Signing`, khóa nằm trong keychain của người phát hành và không có trong repo.
+macOS nhận ra app qua chứng chỉ này, nên quyền đã cấp được giữ khi cập nhật. Mất khóa hoặc đổi chứng chỉ thì mọi người dùng phải cấp lại quyền,
+vì vậy cần có bản sao lưu `.p12`.
+
 ## Kiểm tra trên macOS
 
 `scripts/checks/typing.sh` gõ vào một ô chữ riêng, `scripts/checks/spotlight.sh` gõ vào Spotlight. Cả hai cần `target/GoRush.app` đã được cấp quyền.

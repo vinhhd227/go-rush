@@ -51,8 +51,8 @@ Nhấp biểu tượng, chọn Kiểm tra bản mới… Gõ Rush cũng tự ki�
 (tắt được trong Cài đặt) và luôn hỏi trước khi cập nhật. App tự tải bản mới,
 thay bản cũ rồi mở lại; cài đặt của bạn được giữ nguyên.
 
-Sau đó phải cấp lại quyền, vì macOS coi mỗi bản thử là một ứng dụng khác: xóa
-Gõ Rush khỏi danh sách ở bước 4 rồi thêm lại. App sẽ nhắc và mở đúng chỗ.
+Nếu đang dùng beta 3 trở về trước, phải cấp lại quyền một lần: xóa Gõ Rush khỏi
+danh sách ở bước 4 rồi thêm lại. App sẽ nhắc và mở đúng chỗ.
 
 GỠ BỎ
 

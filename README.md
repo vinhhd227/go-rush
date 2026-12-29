@@ -86,7 +86,7 @@ Hạn chế hiện tại: từ đứng đầu câu chưa có ngữ cảnh nên v
 | Gõ tiếng Việt, khôi phục tiếng Anh, gõ tắt | ✓ | ✓ |
 | Ghi nhớ chế độ theo ứng dụng | ✓ | ✓ |
 | Khởi động cùng máy | ✓ | Thêm thủ công trong Cài đặt hệ thống |
-| Kiểm tra và cài bản cập nhật | ✓ | ✓ (phải cấp lại quyền sau khi cập nhật) |
+| Kiểm tra và cài bản cập nhật | ✓ | ✓ (từ beta 3 trở về trước phải cấp lại quyền một lần) |
 | Trang chẩn đoán lỗi gõ | ✓ | Chưa có |
 
 Linux chưa được hỗ trợ.
@@ -120,7 +120,8 @@ cargo build --release -p gorush-windows
 ```
 
 Trên macOS nên mở bằng `target/GoRush.app`. Nếu chạy trực tiếp file thực thi từ Terminal, macOS sẽ yêu cầu cấp quyền cho Terminal thay vì
-Gõ Rush. Bản build trên máy chỉ được ký ad-hoc nên mỗi lần build ra bản khác phải xóa Gõ Rush khỏi danh sách quyền rồi thêm lại.
+Gõ Rush. Nếu keychain không có chứng chỉ code signing tên `GoRush Signing`, app được ký ad-hoc và mỗi lần build ra bản khác phải xóa Gõ Rush
+khỏi danh sách quyền rồi thêm lại. Để tránh việc này, có thể tự tạo một chứng chỉ self-signed cùng tên.
 
 ### Cấu trúc dự án
 

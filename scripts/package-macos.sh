@@ -2,13 +2,20 @@
 # Đóng gói bản phát hành macOS, phiên bản lấy trong crates/macos/Cargo.toml:
 #   target/dist/<phiên bản>/GoRush-<phiên bản>-macos.dmg    app, hướng dẫn và lối tắt tới Applications
 #   target/dist/<phiên bản>/GoRush-<phiên bản>-macos.zip    chỉ có app
-# App chạy trên cả Apple silicon và Intel. Chưa có chứng chỉ của Apple nên chỉ ký tạm: người tải phải tự bấm cho mở lần đầu.
+# App chạy trên cả Apple silicon và Intel. Chưa có chứng chỉ của Apple nên người tải phải tự bấm cho mở lần đầu. Ký bằng chứng chỉ
+# tự ký "GoRush Signing": bản nào cũng phải cùng chứng chỉ này thì cập nhật xong mới giữ được quyền đã cấp.
 #
 # Dùng: scripts/package-macos.sh
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/macos/Cargo.toml | head -1)"
+# Đổi chứng chỉ là mọi người dùng phải cấp lại quyền
+identity=F4FC3CE36334599323E23CF4A78B3D33CE4074BD
+if ! security find-identity -p codesigning | grep -q "$identity"; then
+    echo "Keychain chưa có khóa GoRush Signing. Nhập từ bản sao lưu .p12, đừng tạo chứng chỉ mới." >&2
+    exit 1
+fi
 cargo run --quiet -p gorush-app --example third_party -- --check
 
 # Thông báo lỗi của Rust ghi tên tệp nguồn: bỏ thư mục của người build
@@ -33,8 +40,8 @@ if grep -qaF "$HOME" "$app/Contents/MacOS/GoRush"; then
 fi
 sed "s/{version}/$version/" crates/macos/res/Info.plist > "$app/Contents/Info.plist"
 cp crates/macos/res/gorush.icns LICENSE THIRD-PARTY.txt "$app/Contents/Resources/"
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+codesign --force --sign "$identity" "$app"
+codesign --verify --strict -R="identifier \"io.github.vinhhd227.gorush\" and certificate leaf = H\"$identity\"" "$app"
 
 dist="target/dist/$version"
 name="GoRush-$version-macos"
