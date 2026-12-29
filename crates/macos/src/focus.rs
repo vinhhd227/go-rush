@@ -31,6 +31,8 @@ pub struct Style {
     pub pace: Pace,
     /// The field completes what is typed and keeps the completion selected
     pub address_bar: bool,
+    /// Select what is to be replaced and type over it, instead of erasing it first
+    pub type_over: bool,
 }
 
 /// Programs that read keys themselves may take Backspaces and text that come in one read for a
@@ -74,28 +76,39 @@ const BROWSERS: &[&str] = &[
 
 /// Completes like an address bar, and has no pages
 const SPOTLIGHT: &str = "com.apple.Spotlight";
+/// Siri AI, which shows Spotlight since macOS 27. What drops the completion of an address bar is not
+/// enough here: some Backspaces still remove no letter, as measured on macOS 27.3.
+const SIRI: &str = "com.apple.campo";
 
 /// `in_page` can be slow to find out, so it is only asked when needed
 fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> Style {
     if TERMINALS.contains(&bundle) {
         Style {
             pace: TERMINAL,
-            address_bar: false,
+            ..Style::default()
         }
     } else if BROWSERS.iter().any(|browser| bundle.starts_with(browser)) {
         Style {
             pace: WEB,
             address_bar: !in_page(),
+            type_over: false,
         }
     } else if bundle == SPOTLIGHT {
         Style {
             pace: WEB,
             address_bar: true,
+            type_over: false,
+        }
+    } else if bundle == SIRI {
+        Style {
+            pace: WEB,
+            address_bar: false,
+            type_over: true,
         }
     } else if is_electron {
         Style {
             pace: WEB,
-            address_bar: false,
+            ..Style::default()
         }
     } else {
         Style::default()
@@ -133,6 +146,11 @@ fn find_style() -> Style {
         return Style::default();
     };
     let bundle = app.bundleIdentifier().map(|id| id.to_string());
+    #[cfg(feature = "check")]
+    if std::env::var_os("GORUSH_TEST_INPUT").is_some() {
+        let owner = element.as_deref().and_then(process_of);
+        eprintln!("gõ vào {bundle:?}, tiêu điểm thuộc {owner:?}");
+    }
     let is_electron = app
         .bundleURL()
         .and_then(|url| url.to_file_path())
@@ -159,6 +177,23 @@ pub fn app_in_front() -> Option<String> {
         .or_else(|| Some(app.localizedName()?.to_string()))?;
     // Our own settings
     (name != "GoRush" && name != "gorush-macos").then_some(name)
+}
+
+/// The app that owns the focused field, what is in that field and what is selected
+#[cfg(feature = "check")]
+pub fn field() -> Option<(String, String, String)> {
+    let element = focused_element()?;
+    let id = process_of(&element)?;
+    let app = NSRunningApplication::runningApplicationWithProcessIdentifier(id)?;
+    let text = |name| {
+        let text = attribute(&element, name).and_then(|text| text.downcast::<CFString>().ok());
+        text.map(|text| text.to_string()).unwrap_or_default()
+    };
+    Some((
+        app.bundleIdentifier()?.to_string(),
+        text("AXValue"),
+        text("AXSelectedText"),
+    ))
 }
 
 fn focused_element() -> Option<CFRetained<AXUIElement>> {
@@ -240,6 +275,7 @@ mod tests {
             assert!(!style_of(browser, false, || true).address_bar);
         }
         assert!(style_of(SPOTLIGHT, false, || true).address_bar);
+        assert!(style_of(SIRI, false, || true).type_over);
         assert!(!style_of("com.tinyspeck.slackmacgap", true, || false).address_bar);
     }
 

@@ -185,3 +185,92 @@ fn post(code: u16, down: bool, flags: CGEventFlags) {
     }
     CGEvent::post(CGEventTapLocation::HIDEventTap, event);
 }
+
+const SPOTLIGHT_CASES: &[(&str, &str)] = &[
+    ("disscord", "discord"),
+    ("discord", "discord"),
+    ("tieengs vieetj", "tiếng việt"),
+    ("caif ddawtj", "cài đặt"),
+    ("dungf luwowngj", "dùng lượng"),
+];
+
+/// Types into Spotlight, and reads back what is in it
+pub fn spotlight() {
+    let in_spotlight = || {
+        (0..10)
+            .find_map(|_| {
+                sleep(Duration::from_millis(20));
+                crate::focus::field()
+            })
+            .filter(|(app, ..)| app == "com.apple.campo" || app == "com.apple.Spotlight")
+    };
+    let command = |code| {
+        post(code, true, CGEventFlags::MaskCommand);
+        post(code, false, CGEventFlags::MaskCommand);
+        sleep(Duration::from_millis(150));
+    };
+    println!(
+        "trước khi mở: {:?}",
+        crate::focus::field().map(|field| field.0)
+    );
+    // The first may close one that was left open
+    for _ in 0..2 {
+        command(49);
+        sleep(Duration::from_millis(1000));
+        if in_spotlight().is_some() {
+            break;
+        }
+    }
+    println!("sau khi mở: {:?}", crate::focus::field());
+    if in_spotlight().is_none() {
+        println!("Spotlight không nhận phím");
+        press_all_code(53);
+        std::process::exit(1);
+    }
+    let mut wrong = 0;
+    for wait in [250, 100, 40, 15] {
+        for (keys, expected) in SPOTLIGHT_CASES {
+            command(0);
+            press_all("\u{8}", Duration::from_millis(200));
+            let mut steps = Vec::new();
+            for key in keys.chars() {
+                if wait > 40 && in_spotlight().is_none() {
+                    println!("Spotlight đã đóng");
+                    println!("      {}", steps.join("  "));
+                    press_all_code(53);
+                    press_all_code(53);
+                    std::process::exit(1);
+                }
+                press_all(key.encode_utf8(&mut [0; 4]), Duration::from_millis(wait));
+                if wait > 40 {
+                    let (_, value, selected) = in_spotlight().unwrap_or_default();
+                    steps.push(format!("{key}:{value}[{selected}]"));
+                }
+            }
+            sleep(Duration::from_millis(300));
+            let (_, value, selected) = in_spotlight().unwrap_or_default();
+            let typed = value.strip_suffix(selected.as_str()).unwrap_or(&value);
+            let good = typed == *expected;
+            wrong += !good as i32;
+            println!(
+                "{} {wait:>3} ms {keys:?} -> {value:?} chọn {selected:?}",
+                if good { "ok " } else { "SAI" }
+            );
+            if !good && !steps.is_empty() {
+                println!("      {}", steps.join("  "));
+            }
+        }
+    }
+    command(0);
+    press_all("\u{8}", Duration::from_millis(100));
+    press_all_code(53);
+    press_all_code(53);
+    println!("{wrong} chỗ sai");
+    std::process::exit((wrong > 0) as i32);
+}
+
+fn press_all_code(code: u16) {
+    post(code, true, CGEventFlags(0));
+    post(code, false, CGEventFlags(0));
+    sleep(Duration::from_millis(200));
+}

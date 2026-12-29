@@ -10,6 +10,10 @@
    dùng trước khi cập nhật.
 4. Gửi thư mục `winget` lên [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).
 
+## Kiểm tra trên macOS
+
+`scripts/checks/typing.sh` gõ vào một ô chữ riêng, `scripts/checks/spotlight.sh` gõ vào Spotlight. Cả hai cần `target/GoRush.app` đã được cấp quyền.
+
 ## Giấy phép thư viện
 
 `THIRD-PARTY.txt` được tạo từ Cargo, không sửa tay. Chạy lại sau khi thay đổi thư viện; script đóng gói sẽ dừng nếu file đã cũ.

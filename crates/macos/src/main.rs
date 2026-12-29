@@ -33,6 +33,8 @@ fn main() {
         Some(link::CHECK_UPDATE_ARGUMENT) => update::open(true),
         #[cfg(feature = "check")]
         Some("--check-typing") => check::run(),
+        #[cfg(feature = "check")]
+        Some("--check-spotlight") => check::spotlight(),
         argument => typing::run(argument == Some(link::UPDATED_ARGUMENT)),
     }
 }

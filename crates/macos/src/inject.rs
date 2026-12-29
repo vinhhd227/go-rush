@@ -9,7 +9,7 @@ use std::time::Duration;
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::*;
 
-use crate::focus::{Pace, Style};
+use crate::focus::Style;
 
 /// Marks our own events so the tap lets them through ("GRSH")
 pub const TAG: i64 = 0x4752_5348;
@@ -17,6 +17,11 @@ pub const TAG: i64 = 0x4752_5348;
 /// A narrow no-break space: address bars don't complete anything after it
 const PLACEHOLDER: char = '\u{202F}';
 const BACKSPACE: CGKeyCode = 51;
+const LEFT: CGKeyCode = 123;
+/// The keyboard marks its arrows as function and keypad keys
+const SHIFT_ARROW: CGEventFlags = CGEventFlags(
+    CGEventFlags::MaskShift.0 | CGEventFlags::MaskSecondaryFn.0 | CGEventFlags::MaskNumericPad.0,
+);
 /// How much text one key event can carry, in UTF-16 units
 const MOST_UNITS: usize = 20;
 /// macOS turns off a tap that holds a key for about a second
@@ -25,6 +30,8 @@ const LONGEST_WAIT: Duration = Duration::from_millis(400);
 #[derive(Debug, PartialEq, Eq)]
 enum Step {
     Backspace,
+    /// Shift+Left
+    SelectLeft,
     Text(Vec<u16>),
     Wait(Duration),
 }
@@ -32,10 +39,22 @@ enum Step {
 /// In an address bar, typing a character replaces the selected completion, and one more Backspace
 /// removes that character. Without it the first Backspace would only remove the completion:
 /// "tungf" gives "tuùng".
-fn plan(pace: Pace, address_bar: bool, backspaces: u8, text: &[char]) -> Vec<Step> {
+///
+/// Typing over a selection needs no Backspace that a completion could take.
+fn plan(style: Style, backspaces: u8, text: &[char]) -> Vec<Step> {
+    let pace = style.pace;
     let mut steps = Vec::new();
-    if backspaces > 0 {
-        let drop_completion = address_bar;
+    if backspaces > 0 && style.type_over {
+        for _ in 0..backspaces {
+            steps.push(Step::SelectLeft);
+            steps.push(Step::Wait(pace.backspace));
+        }
+        if text.is_empty() {
+            steps.push(Step::Backspace);
+        }
+        steps.push(Step::Wait(pace.before_text));
+    } else if backspaces > 0 {
+        let drop_completion = style.address_bar;
         if drop_completion {
             steps.push(Step::Text(units(&[PLACEHOLDER])));
             steps.push(Step::Wait(pace.backspace));
@@ -70,10 +89,11 @@ fn units(text: &[char]) -> Vec<u16> {
 /// returns.
 pub unsafe fn replace(proxy: CGEventTapProxy, style: Style, backspaces: u8, text: &[char]) {
     let mut waited = Duration::ZERO;
-    for step in plan(style.pace, style.address_bar, backspaces, text) {
+    for step in plan(style, backspaces, text) {
         match step {
-            Step::Backspace => post(proxy, BACKSPACE, &[]),
-            Step::Text(units) => post(proxy, 0, &units),
+            Step::Backspace => post(proxy, BACKSPACE, CGEventFlags(0), &[]),
+            Step::SelectLeft => post(proxy, LEFT, SHIFT_ARROW, &[]),
+            Step::Text(units) => post(proxy, 0, CGEventFlags(0), &units),
             Step::Wait(time) if waited + time <= LONGEST_WAIT => {
                 std::thread::sleep(time);
                 waited += time;
@@ -89,13 +109,13 @@ thread_local! {
 }
 
 /// A key pressed and released, typing `text` if there is any
-unsafe fn post(proxy: CGEventTapProxy, key: CGKeyCode, text: &[u16]) {
+unsafe fn post(proxy: CGEventTapProxy, key: CGKeyCode, flags: CGEventFlags, text: &[u16]) {
     SOURCE.with(|source| {
         let source = source.get_or_init(|| CGEventSource::new(CGEventSourceStateID::Private));
         for down in [true, false] {
             let event = CGEvent::new_keyboard_event(source.as_deref(), key, down);
             let event = event.as_deref();
-            CGEvent::set_flags(event, CGEventFlags(0));
+            CGEvent::set_flags(event, flags);
             CGEvent::set_integer_value_field(event, CGEventField::EventSourceUserData, TAG);
             if !text.is_empty() {
                 // SAFETY: the length is that of the text
@@ -112,6 +132,17 @@ unsafe fn post(proxy: CGEventTapProxy, key: CGKeyCode, text: &[u16]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::focus::Pace;
+
+    const ADDRESS_BAR: Style = Style {
+        pace: Pace {
+            backspace: Duration::ZERO,
+            before_text: Duration::ZERO,
+            text: Duration::ZERO,
+        },
+        address_bar: true,
+        type_over: false,
+    };
 
     fn text(string: &str) -> Step {
         Step::Text(string.encode_utf16().collect())
@@ -119,14 +150,14 @@ mod tests {
 
     #[test]
     fn erases_then_types() {
-        let steps = plan(Pace::default(), false, 2, &['ế', 't']);
+        let steps = plan(Style::default(), 2, &['ế', 't']);
         assert_eq!(steps, [Step::Backspace, Step::Backspace, text("ết")]);
-        assert_eq!(plan(Pace::default(), true, 0, &['a']), [text("a")]);
+        assert_eq!(plan(ADDRESS_BAR, 0, &['a']), [text("a")]);
     }
 
     #[test]
     fn a_completion_is_dropped_first() {
-        let steps = plan(Pace::default(), true, 1, &['ù']);
+        let steps = plan(ADDRESS_BAR, 1, &['ù']);
         assert_eq!(
             steps,
             [
@@ -139,9 +170,23 @@ mod tests {
     }
 
     #[test]
+    fn typing_over_erases_nothing_first() {
+        let style = Style {
+            type_over: true,
+            ..Style::default()
+        };
+        assert_eq!(
+            plan(style, 2, &['ế', 't']),
+            [Step::SelectLeft, Step::SelectLeft, text("ết")]
+        );
+        assert_eq!(plan(style, 1, &[]), [Step::SelectLeft, Step::Backspace]);
+        assert_eq!(plan(style, 0, &['a']), [text("a")]);
+    }
+
+    #[test]
     fn long_text_is_cut_between_characters() {
         let long: Vec<char> = "a".repeat(19).chars().chain(['😀', 'b']).collect();
-        let steps = plan(Pace::default(), false, 0, &long);
+        let steps = plan(Style::default(), 0, &long);
         assert_eq!(steps, [text(&"a".repeat(19)), text("😀b")]);
     }
 
@@ -153,8 +198,12 @@ mod tests {
             before_text: millis(2),
             text: millis(3),
         };
+        let style = Style {
+            pace,
+            ..Style::default()
+        };
         assert_eq!(
-            plan(pace, false, 1, &['a']),
+            plan(style, 1, &['a']),
             [
                 Step::Backspace,
                 Step::Wait(millis(1)),
