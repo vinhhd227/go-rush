@@ -224,7 +224,6 @@ pub fn spotlight() {
     println!("sau khi mở: {:?}", crate::focus::field());
     if in_spotlight().is_none() {
         println!("Spotlight không nhận phím");
-        press_all_code(53);
         std::process::exit(1);
     }
     let mut wrong = 0;
@@ -237,8 +236,6 @@ pub fn spotlight() {
                 if wait > 40 && in_spotlight().is_none() {
                     println!("Spotlight đã đóng");
                     println!("      {}", steps.join("  "));
-                    press_all_code(53);
-                    press_all_code(53);
                     std::process::exit(1);
                 }
                 press_all(key.encode_utf8(&mut [0; 4]), Duration::from_millis(wait));
@@ -263,8 +260,13 @@ pub fn spotlight() {
     }
     command(0);
     press_all("\u{8}", Duration::from_millis(100));
-    press_all_code(53);
-    press_all_code(53);
+    // Any other app would take an Esc for itself
+    for _ in 0..2 {
+        if in_spotlight().is_some() {
+            press_all_code(53);
+            sleep(Duration::from_millis(600));
+        }
+    }
     println!("{wrong} chỗ sai");
     std::process::exit((wrong > 0) as i32);
 }
