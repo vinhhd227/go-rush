@@ -1,0 +1,56 @@
+name: Check
+
+on:
+  push:
+    branches: [ci-test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --workspace --exclude gorush-windows
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable; rustup default stable
+      - run: cargo test --workspace
+      - run: cargo build --release -p gorush-windows --example typing_check
+      - run: cargo build --release -p gorush-windows
+      - name: Type into a text box
+        id: box
+        run: cargo run --release -p gorush-windows --example typing_check -- target/release/GoRush.exe box
+      - name: Type with other settings
+        if: ${{ !cancelled() && steps.box.outcome != 'skipped' }}
+        run: cargo run --release -p gorush-windows --example typing_check -- target/release/GoRush.exe options
+      - name: Type into Edge
+        if: ${{ !cancelled() && steps.box.outcome != 'skipped' }}
+        run: cargo run --release -p gorush-windows --example typing_check -- target/release/GoRush.exe edge
+
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --workspace --exclude gorush-windows
+      - run: scripts/run-macos.sh --no-open
+      - run: scripts/checks/allow-on-ci.sh
+      - name: Type into a text box
+        id: box
+        run: scripts/checks/typing.sh
+      - name: Type into Spotlight
+        if: ${{ !cancelled() && steps.box.outcome != 'skipped' }}
+        run: scripts/checks/spotlight.sh
