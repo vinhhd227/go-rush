@@ -197,12 +197,12 @@ const SPOTLIGHT_CASES: &[(&str, &str)] = &[
 /// Types into Spotlight, and reads back what is in it
 pub fn spotlight() {
     let in_spotlight = || {
-        (0..10)
-            .find_map(|_| {
-                sleep(Duration::from_millis(20));
-                crate::focus::field()
-            })
-            .filter(|(app, ..)| app == "com.apple.campo" || app == "com.apple.Spotlight")
+        // A slow machine takes a while to answer
+        (0..50).find_map(|_| {
+            sleep(Duration::from_millis(20));
+            crate::focus::field()
+                .filter(|(app, ..)| app == "com.apple.campo" || app == "com.apple.Spotlight")
+        })
     };
     let command = |code| {
         post(code, true, CGEventFlags::MaskCommand);

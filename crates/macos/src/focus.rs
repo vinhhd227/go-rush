@@ -7,6 +7,7 @@ use std::time::Duration;
 use objc2_app_kit::{NSRunningApplication, NSWorkspace};
 use objc2_application_services::{AXError, AXUIElement};
 use objc2_core_foundation::{CFRetained, CFString, CFType};
+use objc2_foundation::NSProcessInfo;
 
 /// Waits between the parts of a replacement, for apps that lose or reorder parts of a burst
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -26,11 +27,22 @@ impl Pace {
     }
 }
 
+/// How to get rid of what a field completes and keeps selected, before the letters are replaced
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Completion {
+    /// The field completes nothing
+    #[default]
+    None,
+    /// Type a character over it that nothing completes, and erase that with the letters
+    Placeholder,
+    /// Forward Delete. Without a completion it takes the letter after the caret.
+    Delete,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Style {
     pub pace: Pace,
-    /// The field completes what is typed and keeps the completion selected
-    pub address_bar: bool,
+    pub completion: Completion,
     /// Select what is to be replaced and type over it, instead of erasing it first
     pub type_over: bool,
 }
@@ -86,14 +98,20 @@ const BROWSERS: &[&str] = &[
 /// Completes in every cell, from those above
 const EXCEL: &str = "com.microsoft.Excel";
 
-/// Completes again after every Backspace, as measured on macOS 15.8 and 26.7: "caif" gives "caài"
-/// with what drops the completion of an address bar, and also with typing over the old letters alone
+/// Completes again after every Backspace, so its letters are typed over: "caif" gave "caài". On macOS
+/// 26.7 a placeholder drops the completion first. On 15.8 that still loses a letter, and only Delete
+/// works.
 const SPOTLIGHT: &str = "com.apple.Spotlight";
 /// Siri AI, which shows Spotlight since macOS 27. Typing over is enough there, as measured on 27.3.
 const SIRI: &str = "com.apple.campo";
 
 /// `in_page` can be slow to find out, so it is only asked when needed
-fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> Style {
+fn style_of(
+    bundle: &str,
+    macos: isize,
+    is_electron: bool,
+    in_page: impl FnOnce() -> bool,
+) -> Style {
     if TERMINALS.contains(&bundle) {
         Style {
             pace: TERMINAL,
@@ -102,19 +120,27 @@ fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> 
     } else if BROWSERS.iter().any(|browser| bundle.starts_with(browser)) {
         Style {
             pace: WEB,
-            address_bar: !in_page(),
+            completion: if in_page() {
+                Completion::None
+            } else {
+                Completion::Placeholder
+            },
             type_over: false,
         }
     } else if bundle == EXCEL {
         Style {
             pace: WEB,
-            address_bar: true,
+            completion: Completion::Placeholder,
             type_over: false,
         }
     } else if bundle == SPOTLIGHT || bundle == SIRI {
         Style {
             pace: WEB,
-            address_bar: bundle == SPOTLIGHT,
+            completion: match bundle {
+                SIRI => Completion::None,
+                _ if macos < 26 => Completion::Delete,
+                _ => Completion::Placeholder,
+            },
             type_over: true,
         }
     } else if is_electron {
@@ -179,10 +205,16 @@ fn find_style(element: Option<CFRetained<AXUIElement>>) -> Style {
             path.join("Contents/Frameworks/Electron Framework.framework")
                 .exists()
         });
-    style_of(&bundle.unwrap_or_default(), is_electron, || {
-        // When in doubt, a page: in a full field the extra Backspace would delete a letter
-        element.is_none_or(in_page)
-    })
+    let macos = NSProcessInfo::processInfo().operatingSystemVersion();
+    style_of(
+        &bundle.unwrap_or_default(),
+        macos.majorVersion,
+        is_electron,
+        || {
+            // When in doubt, a page: in a full field the extra Backspace would delete a letter
+            element.is_none_or(in_page)
+        },
+    )
 }
 
 /// The name of the app in front, as its file is called in Finder: unlike the name shown, it is the
@@ -279,10 +311,10 @@ mod tests {
     fn ordinary_apps_get_one_burst() {
         let never = || panic!("asked for nothing");
         assert_eq!(
-            style_of("com.apple.TextEdit", false, never),
+            style_of("com.apple.TextEdit", 27, false, never),
             Style::default()
         );
-        assert_eq!(style_of("", false, never), Style::default());
+        assert_eq!(style_of("", 27, false, never), Style::default());
     }
 
     #[test]
@@ -292,28 +324,39 @@ mod tests {
             "com.google.Chrome.beta",
             "org.mozilla.firefox",
         ] {
-            assert!(style_of(browser, false, || false).address_bar);
-            assert!(!style_of(browser, false, || true).address_bar);
+            assert_eq!(
+                style_of(browser, 27, false, || false).completion,
+                Completion::Placeholder
+            );
+            assert_eq!(
+                style_of(browser, 27, false, || true).completion,
+                Completion::None
+            );
         }
-        let spotlight = style_of(SPOTLIGHT, false, || true);
-        assert!(spotlight.address_bar && spotlight.type_over);
-        assert!(style_of(EXCEL, false, || true).address_bar);
-        let siri = style_of(SIRI, false, || true);
-        assert!(!siri.address_bar && siri.type_over);
-        assert!(!style_of("com.tinyspeck.slackmacgap", true, || false).address_bar);
+        for (bundle, macos, completion) in [
+            (SPOTLIGHT, 15, Completion::Delete),
+            (SPOTLIGHT, 26, Completion::Placeholder),
+            (SIRI, 27, Completion::None),
+        ] {
+            let style = style_of(bundle, macos, false, || true);
+            assert!(style.type_over);
+            assert_eq!(style.completion, completion);
+        }
+        let slack = style_of("com.tinyspeck.slackmacgap", 27, true, || false);
+        assert_eq!(slack.completion, Completion::None);
     }
 
     #[test]
     fn terminals_are_the_slowest() {
         assert_eq!(
-            style_of("com.apple.Terminal", false, || true).pace,
+            style_of("com.apple.Terminal", 27, false, || true).pace,
             TERMINAL
         );
         // An editor first, then Electron
         assert_eq!(
-            style_of("com.microsoft.VSCode", true, || true).pace,
+            style_of("com.microsoft.VSCode", 27, true, || true).pace,
             TERMINAL
         );
-        assert_eq!(style_of("com.vng.zalo", true, || true).pace, WEB);
+        assert_eq!(style_of("com.vng.zalo", 27, true, || true).pace, WEB);
     }
 }

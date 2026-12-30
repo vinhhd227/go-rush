@@ -9,7 +9,7 @@ use std::time::Duration;
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::*;
 
-use crate::focus::Style;
+use crate::focus::{Completion, Style};
 
 /// Marks our own events so the tap lets them through ("GRSH")
 pub const TAG: i64 = 0x4752_5348;
@@ -17,6 +17,7 @@ pub const TAG: i64 = 0x4752_5348;
 /// A narrow no-break space: address bars don't complete anything after it
 const PLACEHOLDER: char = '\u{202F}';
 const BACKSPACE: CGKeyCode = 51;
+const DELETE: CGKeyCode = 117;
 const LEFT: CGKeyCode = 123;
 /// The keyboard marks its arrows as function and keypad keys
 const SHIFT_ARROW: CGEventFlags = CGEventFlags(
@@ -31,6 +32,8 @@ const LONGEST_WAIT: Duration = Duration::from_millis(400);
 #[derive(Debug, PartialEq, Eq)]
 enum Step {
     Backspace,
+    /// Forward
+    Delete,
     /// Shift+Left
     SelectLeft,
     Text(Vec<u16>),
@@ -46,12 +49,16 @@ enum Step {
 fn plan(style: Style, backspaces: u8, text: &[char]) -> Vec<Step> {
     let pace = style.pace;
     let mut steps = Vec::new();
-    let drop_completion = backspaces > 0 && style.address_bar;
-    if drop_completion {
-        steps.push(Step::Text(units(&[PLACEHOLDER])));
+    let mut erased = backspaces;
+    if backspaces > 0 && style.completion != Completion::None {
+        if style.completion == Completion::Delete {
+            steps.push(Step::Delete);
+        } else {
+            steps.push(Step::Text(units(&[PLACEHOLDER])));
+            erased = erased.saturating_add(1);
+        }
         steps.push(Step::Wait(pace.backspace));
     }
-    let erased = backspaces as usize + drop_completion as usize;
     if backspaces > 0 && style.type_over {
         for _ in 0..erased {
             steps.push(Step::SelectLeft);
@@ -97,6 +104,7 @@ pub unsafe fn replace(proxy: CGEventTapProxy, style: Style, backspaces: u8, text
     for step in plan(style, backspaces, text) {
         match step {
             Step::Backspace => post(proxy, BACKSPACE, CGEventFlags(0), &[]),
+            Step::Delete => post(proxy, DELETE, CGEventFlags::MaskSecondaryFn, &[]),
             Step::SelectLeft => post(proxy, LEFT, SHIFT_ARROW, &[]),
             Step::Text(units) => post(proxy, 0, CGEventFlags(0), &units),
             Step::Wait(time) if waited + time <= LONGEST_WAIT => {
@@ -145,7 +153,7 @@ mod tests {
             before_text: Duration::ZERO,
             text: Duration::ZERO,
         },
-        address_bar: true,
+        completion: Completion::Placeholder,
         type_over: false,
     };
 
@@ -202,6 +210,14 @@ mod tests {
                 Step::SelectLeft,
                 text("ù")
             ]
+        );
+        let older = Style {
+            completion: Completion::Delete,
+            ..spotlight
+        };
+        assert_eq!(
+            plan(older, 1, &['ù']),
+            [Step::Delete, Step::SelectLeft, text("ù")]
         );
     }
 

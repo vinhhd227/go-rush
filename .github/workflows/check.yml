@@ -2,7 +2,9 @@ name: Check
 
 on:
   push:
-    branches: [ci-test]
+    branches: [main, ci-test]
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
