@@ -376,7 +376,7 @@ dependencies = [
 
 [[package]]
 name = "gorush-app"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "gorush-engine",
  "serde",
@@ -386,14 +386,14 @@ dependencies = [
 
 [[package]]
 name = "gorush-engine"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "bamboo-core",
 ]
 
 [[package]]
 name = "gorush-linux"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "gorush-app",
  "zbus",
@@ -401,7 +401,7 @@ dependencies = [
 
 [[package]]
 name = "gorush-macos"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "block2",
  "gorush-app",
@@ -415,7 +415,7 @@ dependencies = [
 
 [[package]]
 name = "gorush-windows"
-version = "0.1.0-beta.4"
+version = "0.1.0-beta.5"
 dependencies = [
  "embed-resource",
  "gorush-app",

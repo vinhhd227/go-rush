@@ -19,8 +19,8 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "Gõ Rush"
             VALUE "ProductName", "Gõ Rush"
-            VALUE "FileVersion", "0.1.0-beta.4"
-            VALUE "ProductVersion", "0.1.0-beta.4"
+            VALUE "FileVersion", "0.1.0-beta.5"
+            VALUE "ProductVersion", "0.1.0-beta.5"
             VALUE "OriginalFilename", "GoRush.exe"
         END
     END

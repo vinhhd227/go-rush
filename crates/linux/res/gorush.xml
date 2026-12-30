@@ -3,7 +3,7 @@
   <name>io.github.vinhhd227.GoRush</name>
   <description>Gõ Rush</description>
   <exec>/usr/libexec/gorush-ibus</exec>
-  <version>0.1.0-beta.4</version>
+  <version>0.1.0-beta.5</version>
   <author>vinhhd227</author>
   <license>MIT</license>
   <homepage>https://github.com/vinhhd227/go-rush</homepage>
