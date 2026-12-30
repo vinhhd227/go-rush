@@ -169,6 +169,10 @@ impl Session {
     /// new word.
     pub fn forget_word(&mut self) {
         self.engine.forget();
+        self.forget_typed();
+    }
+
+    fn forget_typed(&mut self) {
         self.word = Word::default();
         self.change = None;
         self.taken_back = false;
@@ -179,7 +183,8 @@ impl Session {
     /// letter is forgotten: it may have been a command, such as `c` to write a mail.
     pub fn focus_moved_in_window(&mut self) {
         if self.engine.word_len() <= 1 {
-            self.forget_word();
+            self.engine.focus_moved();
+            self.forget_typed();
         }
     }
 
@@ -267,14 +272,12 @@ impl Session {
     /// Gives back the word as it was before the space, also to the engine: it can be typed on as
     /// if there had been no space
     fn take_back(&mut self, change: Change) -> Reaction {
-        self.forget_word();
-        for &press in &change.word.keys {
-            self.type_key(press);
+        let known = |word: &str| String::from_iter(&change.word.shown).ends_with(word);
+        if !self.engine.take_back().is_some_and(known) {
+            self.engine.forget();
         }
-        let shown = change.word.shown;
-        if self.word.shown != shown {
-            self.forget_word();
-        }
+        let shown = change.word.shown.clone();
+        self.word = change.word;
         self.taken_back = true;
         Reaction::Replace {
             backspaces: change.typed,

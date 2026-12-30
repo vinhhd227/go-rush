@@ -67,6 +67,25 @@ fn needed(typed: &str) -> Option<u8> {
         .map(|index| index as u8)
 }
 
+/// The keys of an English word that also type a Vietnamese one
+pub fn in_both_languages(typed: &str) -> bool {
+    needed(typed).is_some()
+}
+
+/// Whether `keys` right before a "(" call a function: "MAX(A1", "list(". Lower case may still be
+/// "có(" with its space forgotten.
+pub fn names_function(keys: &str) -> bool {
+    const FUNCTIONS: &[&str] = &["char", "ifs", "iserr", "var"];
+    let typed = keys.to_lowercase();
+    in_both_languages(&typed) || FUNCTIONS.contains(&&*typed) || keys == "COS"
+}
+
+/// Whether `typed` right after a "/" or "-" is a command: "/cost", "--host". A list may also start
+/// with "-cả" or "-lát".
+pub fn names_command(typed: &str) -> bool {
+    needed(typed).is_some_and(|needed| needed < 2)
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Context {
     /// English words since the last Vietnamese one, up to `MOST`

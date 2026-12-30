@@ -47,6 +47,11 @@ pub fn english(word: &str) -> u32 {
     ENGLISH.get(word).copied().unwrap_or(0)
 }
 
+/// Whether an English word starts with these letters
+pub fn begin_english(letters: &str) -> bool {
+    ENGLISH.keys().any(|word| word.starts_with(letters))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
