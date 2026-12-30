@@ -40,7 +40,11 @@ jobs:
         run: cargo run --release -p gorush-windows --example typing_check -- target/release/GoRush.exe edge
 
   macos:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5

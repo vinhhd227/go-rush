@@ -67,7 +67,7 @@ fn plan(style: Style, backspaces: u8, text: &[char]) -> Vec<Step> {
         steps.push(Step::Wait(pace.before_text));
     }
     let mut chunk: Vec<u16> = Vec::new();
-    // Typing over is only for Siri AI, which takes it all at once
+    // Typing over is only for Spotlight, which takes it all at once
     let most = if style.type_over { MOST_UNITS } else { 1 };
     for c in text {
         if !chunk.is_empty() && chunk.len() + c.len_utf16() > most {

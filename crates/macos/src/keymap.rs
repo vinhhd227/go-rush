@@ -50,13 +50,10 @@ pub fn engine_key(code: u16, typed: Option<char>, shift: bool, shortcut: bool) -
         })
 }
 
-/// Whether Caps Lock counts for this key. With Shift held too, macOS types capitals, where Windows
-/// types small letters.
-pub fn caps_lock_counts(typed: Option<char>, shift: bool, caps_lock: bool) -> bool {
-    match typed {
-        Some(c) if c.is_ascii_alphabetic() => c.is_ascii_uppercase() != shift,
-        _ => caps_lock,
-    }
+/// Whether Caps Lock changes what a letter types. With Shift held too, macOS types capitals, where
+/// Windows types small letters.
+pub fn caps_lock_counts(shift: bool, caps_lock: bool) -> bool {
+    caps_lock && !shift
 }
 
 #[cfg(test)]
@@ -89,14 +86,13 @@ mod tests {
     /// What the session makes of it: a capital when Caps Lock and Shift differ
     #[test]
     fn capitals_are_what_macos_types() {
-        for (typed, shift, caps_lock) in [
-            ('A', true, false),
-            ('A', false, true),
-            ('A', true, true),
-            ('a', false, false),
+        for (shift, caps_lock, capital) in [
+            (true, false, true),
+            (false, true, true),
+            (true, true, true),
+            (false, false, false),
         ] {
-            let capital = caps_lock_counts(Some(typed), shift, caps_lock) != shift;
-            assert_eq!(capital, typed == 'A');
+            assert_eq!(caps_lock_counts(shift, caps_lock) != shift, capital);
         }
     }
 

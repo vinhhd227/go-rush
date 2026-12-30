@@ -28,7 +28,7 @@ const CASES: &[(&str, &str)] = &[
     ("DDaay laf Gox Rush ", "Đây là Gõ Rush "),
     ("hoaf, nguyeenx.", "hoà, nguyễn."),
     ("expect queue ", "expect queue "),
-    ("toois\u{8}\u{8}i ", "tôi "),
+    ("toois\u{8}\u{8}ooi ", "tôi "),
     ("dc ko ", "được không "),
     (
         "dchi ",
@@ -40,7 +40,7 @@ const CASES: &[(&str, &str)] = &[
 ];
 
 const SENTENCE: (&str, &str) = (
-    "ngayf mai chungs ta seex ddi hocj tieengs vieetj owr truwowngf ",
+    "ngayf mai chungs ta sex ddi hocj tieengs vieetj owr truwowngf ",
     "ngày mai chúng ta sẽ đi học tiếng việt ở trường ",
 );
 

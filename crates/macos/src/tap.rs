@@ -182,7 +182,7 @@ unsafe fn key_down(proxy: CGEventTapProxy, event: &CGEvent, code: u16, mods: Mod
     let press = KeyPress {
         key: keymap::engine_key(code, typed, mods.shift, shortcut),
         mods,
-        caps_lock: keymap::caps_lock_counts(typed, mods.shift, caps_lock),
+        caps_lock: keymap::caps_lock_counts(mods.shift, caps_lock),
     };
     // Return, Tab and Esc type control characters, function keys private ones
     let types_text = !shortcut

@@ -86,10 +86,10 @@ const BROWSERS: &[&str] = &[
 /// Completes in every cell, from those above
 const EXCEL: &str = "com.microsoft.Excel";
 
-/// Completes like an address bar, and has no pages
+/// What drops the completion of an address bar is not enough here: some Backspaces still remove no
+/// letter, as measured on macOS 26.7 and 27.3.
 const SPOTLIGHT: &str = "com.apple.Spotlight";
-/// Siri AI, which shows Spotlight since macOS 27. What drops the completion of an address bar is not
-/// enough here: some Backspaces still remove no letter, as measured on macOS 27.3.
+/// Siri AI, which shows Spotlight since macOS 27
 const SIRI: &str = "com.apple.campo";
 
 /// `in_page` can be slow to find out, so it is only asked when needed
@@ -105,13 +105,13 @@ fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> 
             address_bar: !in_page(),
             type_over: false,
         }
-    } else if bundle == SPOTLIGHT || bundle == EXCEL {
+    } else if bundle == EXCEL {
         Style {
             pace: WEB,
             address_bar: true,
             type_over: false,
         }
-    } else if bundle == SIRI {
+    } else if bundle == SPOTLIGHT || bundle == SIRI {
         Style {
             pace: WEB,
             address_bar: false,
@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn only_browsers_and_spotlight_complete() {
+    fn only_browsers_and_excel_complete() {
         for browser in [
             "com.apple.Safari",
             "com.google.Chrome.beta",
@@ -295,7 +295,7 @@ mod tests {
             assert!(style_of(browser, false, || false).address_bar);
             assert!(!style_of(browser, false, || true).address_bar);
         }
-        assert!(style_of(SPOTLIGHT, false, || true).address_bar);
+        assert!(style_of(SPOTLIGHT, false, || true).type_over);
         assert!(style_of(EXCEL, false, || true).address_bar);
         assert!(style_of(SIRI, false, || true).type_over);
         assert!(!style_of("com.tinyspeck.slackmacgap", true, || false).address_bar);
