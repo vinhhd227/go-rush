@@ -82,9 +82,21 @@ $state = "$work\data\update.toml"
 Open '--check-update'; Check 'automatic: quiet, asked today already' ($p.HasExited)
 Set-Content $state 'last = 0'
 # An app the user is typing in. A process of its own: what the app in front starts may take the keyboard.
-$typing = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', '"Add-Type -AssemblyName System.Windows.Forms; $f = [Windows.Forms.Form]@{ Text = ''GoRushFront'' }; $f.Add_Shown({ $f.Activate() }); [Windows.Forms.Application]::Run($f)"'
-for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 100; $front = [V]::FindWindowW($null, 'GoRushFront'); if ($front -eq [IntPtr]::Zero) { continue }; if ([V]::GetForegroundWindow() -eq $front) { break }; [V]::ToFront($front) }
-Check 'another app is in front' ($front -ne [IntPtr]::Zero -and [V]::GetForegroundWindow() -eq $front)
+Set-Content "$work\front.ps1" @"
+Add-Type -AssemblyName System.Windows.Forms
+[Windows.Forms.Application]::Run([Windows.Forms.Form]@{ Text = 'GoRushFront' })
+"@
+$typing = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-File', "`"$work\front.ps1`"" -RedirectStandardError "$work\front.txt"
+for ($i = 0; $i -lt 300; $i++) {
+    Start-Sleep -Milliseconds 100
+    $front = [V]::FindWindowW([NullString]::Value, 'GoRushFront')
+    if ($front -eq [IntPtr]::Zero) { continue }
+    if ([V]::GetForegroundWindow() -eq $front) { break }
+    [V]::ToFront($front)
+}
+$there = $front -ne [IntPtr]::Zero -and [V]::GetForegroundWindow() -eq $front
+Check 'another app is in front' $there
+if (-not $there) { "     window $front, ended $($typing.HasExited), in front: $([V]::Title([V]::GetForegroundWindow()))"; Get-Content "$work\front.txt" }
 Start-Sleep 1; Open '--check-update'
 "     in front: $([V]::Title([V]::GetForegroundWindow()))"
 Check 'automatic: shows the news without taking the keyboard' (-not $p.HasExited -and (Visible 804) -and [V]::GetForegroundWindow() -eq $front)
