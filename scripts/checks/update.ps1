@@ -51,6 +51,12 @@ public static class V {
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr ReadText(IntPtr h, uint m, IntPtr w, StringBuilder l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder t, int n);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
+  public static string Title(IntPtr h) { var t = new StringBuilder(256); GetWindowTextW(h, t, 256); return t.ToString(); }
+  // Windows only lets the program that sent the last input do this. The key means nothing.
+  public static void ToFront(IntPtr h) { keybd_event(0xE8, 0, 0, IntPtr.Zero); keybd_event(0xE8, 0, 2, IntPtr.Zero); SetForegroundWindow(h); }
 }
 '@
 [void][V]::SetProcessDPIAware()
@@ -76,10 +82,11 @@ $state = "$work\data\update.toml"
 Open '--check-update'; Check 'automatic: quiet, asked today already' ($p.HasExited)
 Set-Content $state 'last = 0'
 # An app the user is typing in. A process of its own: what the app in front starts may take the keyboard.
-$typing = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', '"Add-Type -AssemblyName System.Windows.Forms; $f = [Windows.Forms.Form]@{ Text = ''GoRushFront'' }; $f.Add_Shown({ $f.Activate() }); [Windows.Forms.Application]::Run($f)"'
-for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 100; $front = [V]::FindWindowW($null, 'GoRushFront'); if ($front -ne [IntPtr]::Zero -and [V]::GetForegroundWindow() -eq $front) { break } }
+$typing = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', '"Add-Type -AssemblyName System.Windows.Forms; $f = [Windows.Forms.Form]@{ Text = ''GoRushFront'' }; $f.Add_Shown({ $f.Activate() }); [Windows.Forms.Application]::Run($f)"'
+for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 100; $front = [V]::FindWindowW($null, 'GoRushFront'); if ($front -eq [IntPtr]::Zero) { continue }; if ([V]::GetForegroundWindow() -eq $front) { break }; [V]::ToFront($front) }
 Check 'another app is in front' ($front -ne [IntPtr]::Zero -and [V]::GetForegroundWindow() -eq $front)
-Open '--check-update'
+Start-Sleep 1; Open '--check-update'
+"     in front: $([V]::Title([V]::GetForegroundWindow()))"
 Check 'automatic: shows the news without taking the keyboard' (-not $p.HasExited -and (Visible 804) -and [V]::GetForegroundWindow() -eq $front)
 Stop-Process $typing
 Click 803; [void]$p.WaitForExit(3000); Check 'skip is remembered' ((Get-Content -Raw $state) -match "skipped = `"$([regex]::Escape($next))`"")
