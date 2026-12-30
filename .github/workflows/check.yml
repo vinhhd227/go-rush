@@ -57,6 +57,9 @@ jobs:
       - name: Type into Edge
         if: ${{ !cancelled() && steps.box.outcome != 'skipped' }}
         run: cargo run --release -p gorush-windows --example typing_check -- target/release/GoRush.exe edge
+      - name: Update from a server on this computer
+        if: ${{ !cancelled() && steps.box.outcome != 'skipped' }}
+        run: scripts/checks/update.ps1
 
   macos:
     strategy:

@@ -5,6 +5,8 @@ $env:GORUSH_TEST_RELEASES = 'http://localhost:8123/releases'
 cargo build --release -p gorush-windows --target-dir target/update-test
 Remove-Item Env:GORUSH_TEST_RELEASES
 if ($LASTEXITCODE) { throw 'Build failed' }
+$current = [regex]::Match((Get-Content -Raw crates/windows/Cargo.toml), '(?m)^version = "(.+)"').Groups[1].Value
+$next = '99.0.0-beta.1'
 $work = "$dir\update-test"
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$work\app", "$work\www", "$work\new", "$work\data" | Out-Null
@@ -14,12 +16,12 @@ Copy-Item $built $exe
 # The "new version": the same program, but not the same file
 [IO.File]::WriteAllBytes("$work\new\GoRush.exe", [IO.File]::ReadAllBytes($built) + [byte[]]::new(512))
 Set-Content "$work\new\README.txt" 'x'
-Compress-Archive "$work\new\*" "$work\www\GoRush-99.0.0-beta.1-win-x64.zip"
-$digest = (Get-FileHash "$work\www\GoRush-99.0.0-beta.1-win-x64.zip").Hash.ToLower()
+Compress-Archive "$work\new\*" "$work\www\GoRush-$next-win-x64.zip"
+$digest = (Get-FileHash "$work\www\GoRush-$next-win-x64.zip").Hash.ToLower()
 $oldHash = (Get-FileHash $exe).Hash; $newHash = (Get-FileHash "$work\new\GoRush.exe").Hash
 
 function Release($tag, $body, $digest) {
-    @{ tag_name = $tag; body = $body; draft = $false; prerelease = $true; assets = @(@{ name = "GoRush-$($tag.Substring(1))-win-x64.zip"; browser_download_url = "http://localhost:8123/GoRush-99.0.0-beta.1-win-x64.zip"; digest = "sha256:$digest" }) }
+    @{ tag_name = $tag; body = $body; draft = $false; prerelease = $true; assets = @(@{ name = "GoRush-$($tag.Substring(1))-win-x64.zip"; browser_download_url = "http://localhost:8123/GoRush-$next-win-x64.zip"; digest = "sha256:$digest" }) }
 }
 $notes = "Cập nhật ngay trong app.`r`n`r`n## Có gì mới`r`n`r`n- **Tự kiểm tra bản mới** mỗi ngày, hỏi trước khi cập nhật`r`n- Tự theo dõi lại bàn phím khi Windows âm thầm ngắt`r`n- Nhấn rồi thả ``Ctrl`` để ngắt từ`r`n`r`n## Sửa lỗi`r`n`r`n- Gõ ``torr`` ra đúng ``tor```r`n- Gõ tắt chạy được sau dấu gạch nối và ngoặc"
 function Serve($releases) { ConvertTo-Json -Depth 6 @($releases) | Set-Content -Encoding utf8NoBOM "$work\www\releases" }
@@ -54,7 +56,8 @@ public static class V {
 [void][V]::SetProcessDPIAware()
 $env:GORUSH_SETTINGS = "$work\data\settings.toml"
 $script:shots = @()
-function Check($name, $ok) { "$(if ($ok) { 'ok  ' } else { 'FAIL' }) $name" }
+$script:failed = 0
+function Check($name, $ok) { if (-not $ok) { $script:failed++ }; "$(if ($ok) { 'ok  ' } else { 'FAIL' }) $name" }
 function Open($argument) { $script:p = Start-Process $exe -ArgumentList $argument -PassThru; for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 100; $script:w = [V]::FindWindowW('#32770', 'Cập nhật Gõ Rush'); if ($p.HasExited) { return }; if ($w -ne [IntPtr]::Zero -and (Text 800) -notmatch '^Đang kiểm tra|^$') { Start-Sleep -Milliseconds 200; return } } }
 function Text($id) { $b = [Text.StringBuilder]::new(4096); [void][V]::ReadText([V]::GetDlgItem($w, $id), 0xD, [IntPtr]4096, $b); $b.ToString() }
 function Visible($id) { [V]::IsWindowVisible([V]::GetDlgItem($w, $id)) }
@@ -63,27 +66,27 @@ function Shot { $r = New-Object V+R; [void][V]::GetWindowRect($w, [ref]$r); $b =
 function Close-It { Click 2; [void]$p.WaitForExit(3000) }
 $running = @(Get-Process GoRush -ErrorAction SilentlyContinue | ForEach-Object Id)
 
-Serve (Release 'v0.1.0-beta.3' 'cũ' $digest); Open '--update'
-Check 'up to date' ((Text 800) -match 'bản mới nhất, 0\.1\.0-beta\.3' -and -not (Visible 804)); Shot; Close-It
-Serve @((Release 'v99.0.0-beta.1' $notes $digest), (Release 'v0.1.0-beta.3' 'cũ' $digest))
+Serve (Release "v$current" 'cũ' $digest); Open '--update'
+Check 'up to date' ((Text 800) -match "bản mới nhất, $([regex]::Escape($current))" -and -not (Visible 804)); Shot; Close-It
+Serve @((Release "v$next" $notes $digest), (Release "v$current" 'cũ' $digest))
 Open '--update'
-Check 'new version with its changes' ((Text 800) -match 'Có bản 0\.1\.0-beta\.4' -and (Text 801) -match 'CÓ GÌ MỚI' -and (Text 801) -notmatch 'cũ'); Shot
+Check 'new version with its changes' ((Text 800) -match "Có bản $([regex]::Escape($next))" -and (Text 801) -match 'CÓ GÌ MỚI' -and (Text 801) -notmatch 'cũ'); Shot
 Close-It; Check 'later: nothing replaced' ((Get-FileHash $exe).Hash -eq $oldHash)
 $state = "$work\data\update.toml"
 Open '--check-update'; Check 'automatic: quiet, asked today already' ($p.HasExited)
 Set-Content $state 'last = 0'
 $front = [V]::GetForegroundWindow(); Open '--check-update'
 Check 'automatic: shows the news without taking the keyboard' (-not $p.HasExited -and (Visible 804) -and [V]::GetForegroundWindow() -ne $w)
-Click 803; [void]$p.WaitForExit(3000); Check 'skip is remembered' ((Get-Content -Raw $state) -match 'skipped = "0\.1\.0-beta\.4"')
+Click 803; [void]$p.WaitForExit(3000); Check 'skip is remembered' ((Get-Content -Raw $state) -match "skipped = ``"$([regex]::Escape($next))``"")
 (Get-Content -Raw $state) -replace 'last = \d+', 'last = 0' | Set-Content $state
 Open '--check-update'; Check 'automatic: quiet about a skipped version' ($p.HasExited)
 Open '--update'; Check 'asked for: shows a skipped version' (Visible 804); Close-It
 
-Serve (Release 'v99.0.0-beta.1' $notes ('0' * 64)); Open '--update'; Click 804; Start-Sleep 3
+Serve (Release "v$next" $notes ('0' * 64)); Open '--update'; Click 804; Start-Sleep 3
 Check 'altered file refused' ((Text 800) -match 'không đúng bản gốc' -and (Get-FileHash $exe).Hash -eq $oldHash); Shot; Close-It
 Remove-Item "$work\www\releases"; Open '--update'; Check 'server error told' ((Text 800) -match 'máy chủ trả lời 404'); Close-It
 
-Serve (Release 'v99.0.0-beta.1' $notes $digest); Open '--update'; Click 804; $done = $p.WaitForExit(15000)
+Serve (Release "v$next" $notes $digest); Open '--update'; Click 804; $done = $p.WaitForExit(15000)
 Check 'installed and closed' ($done -and (Get-FileHash $exe).Hash -eq $newHash)
 Check 'old version kept aside' ((Get-FileHash "$work\app\GoRush.old.exe" -ErrorAction SilentlyContinue).Hash -eq $oldHash)
 Check 'nothing else left' (@(Get-ChildItem "$work\app").Count -eq 2 -and -not (Test-Path "$env:TEMP\GoRush-update-$($p.Id)"))
@@ -95,3 +98,4 @@ Get-CimInstance Win32_Process -Filter "ParentProcessId=$PID AND Name='pwsh.exe'"
 $total = 40; foreach ($s in $shots) { $total += [int]$s.Width }; $sheet = [Drawing.Bitmap]::new([int]$total, [int]($shots[0].Height + 20)); $g = [Drawing.Graphics]::FromImage($sheet); $g.Clear([Drawing.Color]::Gray); $x = 10
 foreach ($s in $shots) { $g.DrawImage($s, $x, 10, $s.Width, $s.Height); $x += $s.Width + 10 }
 $sheet.Save("$dir\update.png"); $g.Dispose()
+if ($failed) { exit 1 }
