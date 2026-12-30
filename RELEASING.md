@@ -5,6 +5,7 @@
    - Windows: chạy `scripts/package.ps1` bằng PowerShell 7, tạo file `.zip` và manifest cho WinGet.
    - macOS: chạy `scripts/package-macos.sh`, tạo file `.dmg` và `.zip`. Cần cả hai target:
      `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+   - Linux: `docker build --target packages --output target/dist -f scripts/linux/Dockerfile .`, tạo hai file `.deb`. Chạy được từ mọi máy có Docker.
 3. Tạo release `v<phiên bản>` trên GitHub, đính kèm `.zip` của Windows, `.dmg` và `.zip` của macOS. Giữ nguyên tên file:
    app tìm bản cập nhật theo đuôi `-win-x64.zip` và `-macos.zip`. `.dmg` dành cho người cài lần đầu. Ghi chú phát hành được hiển thị cho người
    dùng trước khi cập nhật.

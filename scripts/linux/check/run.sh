@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chạy trong container của Dockerfile bên cạnh: gõ cùng các ca trên X11 rồi trên Wayland.
+# Chạy trong container của ../Dockerfile: gõ cùng các ca trên X11 rồi trên Wayland.
 set -uo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")"
 

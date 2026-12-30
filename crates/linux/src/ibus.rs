@@ -7,7 +7,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use gorush_app::{Method, Settings};
 use zbus::object_server::SignalEmitter;
-use zbus::{connection, fdo, interface, ObjectPath, ObjectServer, OwnedObjectPath, Variant};
+use zbus::zvariant::{ObjectPath, OwnedObjectPath, Value};
+use zbus::{connection, fdo, interface, ObjectServer};
 
 use crate::compose::{Action, Composer, Key};
 use crate::keymap;
@@ -35,9 +36,9 @@ const METHODS: [(&str, Method); 2] = [("telex", Method::Telex), ("vni", Method::
 pub fn run() -> zbus::Result<()> {
     gorush_app::load_dictionaries();
     zbus::block_on(async {
-        let connection = connection::Builder::ibus()
-            .serve_at(FACTORY, Factory)
-            .name(NAME)
+        let connection = connection::Builder::ibus()?
+            .serve_at(FACTORY, Factory)?
+            .name(NAME)?
             .build()
             .await?;
         // IBus is gone then
@@ -260,7 +261,7 @@ impl Engine {
 
     fn set_cursor_location(&self, _x: i32, _y: i32, _width: i32, _height: i32) {}
 
-    fn set_surrounding_text(&self, _text: Variant<'_>, _caret: u32, _anchor: u32) {}
+    fn set_surrounding_text(&self, _text: Value<'_>, _caret: u32, _anchor: u32) {}
 
     fn property_show(&self, _name: &str) {}
 
@@ -287,12 +288,12 @@ impl Engine {
     }
 
     #[zbus(signal)]
-    async fn commit_text(emitter: &SignalEmitter<'_>, text: Variant<'_>) -> zbus::Result<()>;
+    async fn commit_text(emitter: &SignalEmitter<'_>, text: Value<'_>) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn update_preedit_text(
         emitter: &SignalEmitter<'_>,
-        text: Variant<'_>,
+        text: Value<'_>,
         caret: u32,
         visible: bool,
         mode: u32,
@@ -316,41 +317,38 @@ impl Engine {
     #[zbus(signal)]
     async fn register_properties(
         emitter: &SignalEmitter<'_>,
-        properties: Variant<'_>,
+        properties: Value<'_>,
     ) -> zbus::Result<()>;
 
     #[zbus(signal)]
-    async fn update_property(
-        emitter: &SignalEmitter<'_>,
-        property: Variant<'_>,
-    ) -> zbus::Result<()>;
+    async fn update_property(emitter: &SignalEmitter<'_>, property: Value<'_>) -> zbus::Result<()>;
 }
 
 /// Every object of IBus starts with its type and what may be attached to it
-fn nothing_attached() -> HashMap<String, Variant<'static>> {
+fn nothing_attached() -> HashMap<String, Value<'static>> {
     HashMap::new()
 }
 
-fn ibus_text(text: &str) -> Variant<'static> {
-    let attributes = ("IBusAttrList", nothing_attached(), Vec::<Variant>::new());
-    Variant::from((
+fn ibus_text(text: &str) -> Value<'static> {
+    let attributes = ("IBusAttrList", nothing_attached(), Vec::<Value>::new());
+    Value::from((
         "IBusText",
         nothing_attached(),
         text.to_owned(),
-        Variant::from(attributes),
+        Value::from(attributes),
     ))
 }
 
-fn property_list(properties: Vec<Variant<'static>>) -> Variant<'static> {
-    Variant::from(("IBusPropList", nothing_attached(), properties))
+fn property_list(properties: Vec<Value<'static>>) -> Value<'static> {
+    Value::from(("IBusPropList", nothing_attached(), properties))
 }
 
 /// The menu next to the name of the input method
-fn properties(settings: &Settings) -> Vec<Variant<'static>> {
+fn properties(settings: &Settings) -> Vec<Value<'static>> {
     const SWITCH: u32 = 1;
     const CHOICE: u32 = 2;
     let property = |name: &'static str, kind: u32, label: &str, on: bool, symbol: &str| {
-        Variant::from((
+        Value::from((
             "IBusProperty",
             nothing_attached(),
             name,

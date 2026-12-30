@@ -2,7 +2,7 @@ name: Check
 
 on:
   push:
-    branches: [main, ci-test, linux]
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 
@@ -21,7 +21,21 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup update stable && rustup default stable
       - run: cargo test --workspace --exclude gorush-windows
-      - run: docker build -t gorush-linux-check -f scripts/checks/linux/Dockerfile .
+
+  linux-package:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13"]
+        runner: [ubuntu-24.04]
+        include:
+          - system: ubuntu:24.04
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t gorush-linux-check --build-arg SYSTEM=${{ matrix.system }} -f scripts/linux/Dockerfile .
       - name: Type into a text box, on X11 and Wayland
         run: docker run --rm gorush-linux-check
 

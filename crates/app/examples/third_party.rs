@@ -35,6 +35,14 @@ const SYSTEMS: [(&str, &str, &[&str]); 3] = [
 /// LICENSE-MIT.txt there, as of December 2026: it was added after the versions in use.
 const ELSEWHERE: [(&str, &str); 1] = [("https://github.com/madsmtm/objc2", "licenses/objc2.txt")];
 
+/// Libraries with a second license, which only asks to come along: the library, its licenses, and
+/// the file with the second one
+const BOTH: [(&str, &str, &str); 1] = [(
+    "unicode-ident",
+    "(MIT OR Apache-2.0) AND Unicode-3.0",
+    "LICENSE-UNICODE",
+)];
+
 /// Rust's own library, which Cargo doesn't list. From COPYRIGHT-library.html and the licenses that
 /// come with Rust 1.100, in share/doc.
 const RUST: &str = "licenses/rust.txt";
@@ -185,7 +193,11 @@ fn libraries(package: &str, target: &str) -> Result<Vec<Value>> {
 fn license_text(library: &Value) -> Result<String> {
     let name = string(library, "name");
     let license = string(library, "license");
-    if !allows_mit(license) {
+    let second = BOTH
+        .iter()
+        .find(|(known, licenses, _)| *known == name && *licenses == license)
+        .map(|(_, _, file)| *file);
+    if second.is_none() && !allows_mit(license) {
         return Err(format!(
             "{name}: giấy phép {license:?} không có lựa chọn MIT. Xem có dùng được không, rồi sửa third_party.rs"
         ));
@@ -218,6 +230,10 @@ fn license_text(library: &Value) -> Result<String> {
         .ok_or_else(|| {
             format!("{name}: không kèm văn bản MIT. Lấy từ {repository}, rồi thêm vào ELSEWHERE trong third_party.rs")
         })?;
+    if let Some(second) = second {
+        let second = read(&folder.join(second).to_string_lossy())?;
+        return Ok(format!("{text}\n\n{}", tidy(&second)));
+    }
     if !holders(&text).is_empty() {
         return Ok(text);
     }

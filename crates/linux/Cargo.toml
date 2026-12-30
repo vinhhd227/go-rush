@@ -13,5 +13,6 @@ path = "src/main.rs"
 gorush-app = { path = "../app" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# 6.11 leaves out calls without a destination, which is how IBus makes all of its calls
-zbus = { version = "=6.10.0", default-features = false, features = ["default-rt", "ibus", "service"] }
+# Not 6: up to 6.10 it hangs with the IBus of Ubuntu 22.04, which can't take a whole handshake at once,
+# and 6.11 leaves out calls without a destination, which is how IBus makes all of its calls
+zbus = { version = "5.19.2", default-features = false, features = ["async-io"] }

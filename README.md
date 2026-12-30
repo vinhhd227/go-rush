@@ -89,7 +89,7 @@ Hạn chế hiện tại: từ đứng đầu câu chưa có ngữ cảnh nên v
 | Kiểm tra và cài bản cập nhật | ✓ | ✓ (từ beta 3 trở về trước phải cấp lại quyền một lần) |
 | Trang chẩn đoán lỗi gõ | ✓ | Chưa có |
 
-Bản Linux đang làm: engine cho IBus trong `crates/linux` đã gõ được, chưa có gói cài và cửa sổ cài đặt.
+Bản Linux đang làm: đã gõ được qua IBus và có gói `.deb` cho Ubuntu 22.04 và Debian 12 trở lên, chưa có trong bản phát hành và chưa có cửa sổ cài đặt.
 
 Biểu tượng trạng thái: <img src="assets/tray-vi.svg" alt="V màu cam" width="20" height="20"> đang gõ tiếng Việt, <img src="assets/tray-en.svg" alt="E màu xanh" width="20" height="20"> đang gõ tiếng Anh.
 
@@ -165,7 +165,7 @@ Trên Windows có thể thêm `box options terminal edge firefox` vào cuối l�
 Bản Linux được gõ thử trong Docker, trên màn hình ảo X11 và Wayland. Chỉ cần Docker, chạy được từ mọi hệ điều hành:
 
 ```sh
-docker build -t gorush-linux-check -f scripts/checks/linux/Dockerfile .
+docker build -t gorush-linux-check -f scripts/linux/Dockerfile .
 docker run --rm gorush-linux-check
 ```
 

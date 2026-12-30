@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Chạy trong container Linux, kể cả khi repo nằm trên Windows
+*.sh text eol=lf
+*.py text eol=lf
+Dockerfile text eol=lf
