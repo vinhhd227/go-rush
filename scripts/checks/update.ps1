@@ -77,7 +77,7 @@ Open '--check-update'; Check 'automatic: quiet, asked today already' ($p.HasExit
 Set-Content $state 'last = 0'
 $front = [V]::GetForegroundWindow(); Open '--check-update'
 Check 'automatic: shows the news without taking the keyboard' (-not $p.HasExited -and (Visible 804) -and [V]::GetForegroundWindow() -ne $w)
-Click 803; [void]$p.WaitForExit(3000); Check 'skip is remembered' ((Get-Content -Raw $state) -match "skipped = ``"$([regex]::Escape($next))``"")
+Click 803; [void]$p.WaitForExit(3000); Check 'skip is remembered' ((Get-Content -Raw $state) -match "skipped = `"$([regex]::Escape($next))`"")
 (Get-Content -Raw $state) -replace 'last = \d+', 'last = 0' | Set-Content $state
 Open '--check-update'; Check 'automatic: quiet about a skipped version' ($p.HasExited)
 Open '--update'; Check 'asked for: shows a skipped version' (Visible 804); Close-It
