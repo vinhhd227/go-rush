@@ -75,8 +75,13 @@ Close-It; Check 'later: nothing replaced' ((Get-FileHash $exe).Hash -eq $oldHash
 $state = "$work\data\update.toml"
 Open '--check-update'; Check 'automatic: quiet, asked today already' ($p.HasExited)
 Set-Content $state 'last = 0'
-$front = [V]::GetForegroundWindow(); Open '--check-update'
-Check 'automatic: shows the news without taking the keyboard' (-not $p.HasExited -and (Visible 804) -and [V]::GetForegroundWindow() -ne $w)
+# An app the user is typing in. A process of its own: what the app in front starts may take the keyboard.
+$typing = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', '"Add-Type -AssemblyName System.Windows.Forms; $f = [Windows.Forms.Form]@{ Text = ''GoRushFront'' }; $f.Add_Shown({ $f.Activate() }); [Windows.Forms.Application]::Run($f)"'
+for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 100; $front = [V]::FindWindowW($null, 'GoRushFront'); if ($front -ne [IntPtr]::Zero -and [V]::GetForegroundWindow() -eq $front) { break } }
+Check 'another app is in front' ($front -ne [IntPtr]::Zero -and [V]::GetForegroundWindow() -eq $front)
+Open '--check-update'
+Check 'automatic: shows the news without taking the keyboard' (-not $p.HasExited -and (Visible 804) -and [V]::GetForegroundWindow() -eq $front)
+Stop-Process $typing
 Click 803; [void]$p.WaitForExit(3000); Check 'skip is remembered' ((Get-Content -Raw $state) -match "skipped = `"$([regex]::Escape($next))`"")
 (Get-Content -Raw $state) -replace 'last = \d+', 'last = 0' | Set-Content $state
 Open '--check-update'; Check 'automatic: quiet about a skipped version' ($p.HasExited)
