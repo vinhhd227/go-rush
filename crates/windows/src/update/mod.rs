@@ -125,7 +125,7 @@ fn show(automatic: bool) {
             DIALOG_UPDATE as usize as *const u16,
             null_mut(),
             Some(dialog_proc),
-            0,
+            automatic as LPARAM,
         );
         if window.is_null() {
             return;
@@ -160,7 +160,7 @@ unsafe extern "system" fn dialog_proc(
     window: HWND,
     msg: u32,
     wparam: WPARAM,
-    _lparam: LPARAM,
+    lparam: LPARAM,
 ) -> isize {
     if msg == WM_INITDIALOG {
         settings::set_icons(window);
@@ -168,7 +168,13 @@ unsafe extern "system" fn dialog_proc(
         WINDOW.with(|cell| {
             let this = cell.get_or_init(|| UpdateWindow::new(window));
             this.enter(STARTS_WITH.take().unwrap_or(State::Checking));
-            this.focus_on_later();
+            // Setting the focus would also bring the window to the front and take the keyboard
+            let automatic = lparam != 0;
+            if automatic {
+                this.focus_once_active.set(true);
+            } else {
+                this.focus_on_later();
+            }
         });
         return 0; // The focus is set
     }
@@ -186,6 +192,15 @@ unsafe extern "system" fn dialog_proc(
                 }
             }
             WM_COMMAND => this.command((wparam & 0xffff) as i32),
+            WM_ACTIVATE => {
+                if wparam & 0xffff != 0 && this.focus_once_active.take() {
+                    let later = this.item(IDCANCEL) as usize;
+                    // After what Windows does about the focus by itself
+                    // SAFETY: a stale window handle only makes the call fail
+                    unsafe { PostMessageW(window, WM_NEXTDLGCTL, later, 1) };
+                }
+                return 0;
+            }
             WM_SETTINGCHANGE | WM_SYSCOLORCHANGE => theme::system_changed(window),
             // SAFETY: no pointers involved
             WM_CLOSE => unsafe {
@@ -205,6 +220,8 @@ struct UpdateWindow {
     events: Receiver<Event>,
     sender: Sender<Event>,
     percent: Cell<u32>,
+    /// Shown behind the app in use: no button has the focus yet
+    focus_once_active: Cell<bool>,
 }
 
 /// Tells the window what happened, from another thread
@@ -231,6 +248,7 @@ impl UpdateWindow {
             events,
             sender,
             percent: Cell::new(0),
+            focus_once_active: Cell::new(false),
         }
     }
 
