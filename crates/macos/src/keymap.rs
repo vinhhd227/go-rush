@@ -22,13 +22,7 @@ const SYMBOLS: [u16; 11] = [
 
 /// `code` says where the key is, `typed` what it types there in the user's layout. With a modifier
 /// for shortcuts held, what it types means nothing.
-pub fn engine_key(
-    code: u16,
-    typed: Option<char>,
-    shift: bool,
-    caps_lock: bool,
-    shortcut: bool,
-) -> Option<u16> {
+pub fn engine_key(code: u16, typed: Option<char>, shift: bool, shortcut: bool) -> Option<u16> {
     match code {
         49 => return Some(keys::SPACE),
         51 => return Some(keys::DELETE),
@@ -48,13 +42,21 @@ pub fn engine_key(
         .chain(keys::N0..=keys::N9)
         .chain(SYMBOLS)
         .find(|&key| {
-            let caps = if keys::is_letter(key) {
-                caps_lock != shift
+            if keys::is_letter(key) {
+                keys::char_of(key, false) == Some(typed.to_ascii_lowercase())
             } else {
-                shift
-            };
-            keys::char_of(key, caps) == Some(typed)
+                keys::char_of(key, shift) == Some(typed)
+            }
         })
+}
+
+/// Whether Caps Lock counts for this key. With Shift held too, macOS types capitals, where Windows
+/// types small letters.
+pub fn caps_lock_counts(typed: Option<char>, shift: bool, caps_lock: bool) -> bool {
+    match typed {
+        Some(c) if c.is_ascii_alphabetic() => c.is_ascii_uppercase() != shift,
+        _ => caps_lock,
+    }
 }
 
 #[cfg(test)]
@@ -62,7 +64,7 @@ mod tests {
     use super::*;
 
     fn plain(code: u16, typed: char) -> Option<u16> {
-        engine_key(code, Some(typed), false, false, false)
+        engine_key(code, Some(typed), false, false)
     }
 
     #[test]
@@ -75,14 +77,27 @@ mod tests {
 
     #[test]
     fn shift_and_caps_lock() {
-        let key = |typed, shift, caps| engine_key(0, Some(typed), shift, caps, false);
-        assert_eq!(key('A', true, false), Some(keys::A));
-        assert_eq!(key('A', false, true), Some(keys::A));
-        assert_eq!(key('a', true, true), Some(keys::A));
-        assert_eq!(key('!', true, false), Some(keys::N1));
-        assert_eq!(key('1', false, true), Some(keys::N1));
+        let key = |typed, shift| engine_key(0, Some(typed), shift, false);
+        assert_eq!(key('A', true), Some(keys::A));
+        assert_eq!(key('A', false), Some(keys::A));
+        assert_eq!(key('!', true), Some(keys::N1));
+        assert_eq!(key('1', false), Some(keys::N1));
         // Typed with Shift on a French keyboard: the engine would take it for "!"
-        assert_eq!(key('1', true, false), None);
+        assert_eq!(key('1', true), None);
+    }
+
+    /// What the session makes of it: a capital when Caps Lock and Shift differ
+    #[test]
+    fn capitals_are_what_macos_types() {
+        for (typed, shift, caps_lock) in [
+            ('A', true, false),
+            ('A', false, true),
+            ('A', true, true),
+            ('a', false, false),
+        ] {
+            let capital = caps_lock_counts(Some(typed), shift, caps_lock) != shift;
+            assert_eq!(capital, typed == 'A');
+        }
     }
 
     #[test]
@@ -93,7 +108,7 @@ mod tests {
 
     #[test]
     fn hotkeys_are_known_whatever_they_type() {
-        let key = |code, typed| engine_key(code, typed, false, false, true);
+        let key = |code, typed| engine_key(code, typed, false, true);
         assert_eq!(key(6, Some('Ω')), Some(keys::Z));
         assert_eq!(key(49, Some('\0')), Some(keys::SPACE));
         assert_eq!(key(0, Some('å')), None);

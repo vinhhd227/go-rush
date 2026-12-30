@@ -14,6 +14,14 @@ unsafe extern "C" {
     static kTISNotifySelectedKeyboardInputSourceChanged: &'static CFString;
     fn TISCopyCurrentKeyboardInputSource() -> *mut CFType;
     fn TISGetInputSourceProperty(source: &CFType, key: &CFString) -> *const c_void;
+    fn IsSecureEventInputEnabled() -> u8;
+}
+
+/// Whether an app keeps the keyboard to itself, as password fields do. No event tap gets keys then,
+/// and some apps forget to give it back.
+pub fn locked() -> bool {
+    // SAFETY: no pointers involved
+    unsafe { IsSecureEventInputEnabled() != 0 }
 }
 
 /// The name of the distributed notification sent when another one is chosen

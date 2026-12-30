@@ -1,6 +1,6 @@
 //! Which app and field the keys go to, and how that app wants its text
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ptr::{null, NonNull};
 use std::time::Duration;
 
@@ -48,6 +48,7 @@ const TERMINALS: &[&str] = &[
     "net.kovidgoyal.kitty",
     "org.alacritty",
     "com.github.wez.wezterm",
+    "com.cmuxterm.app",
     "dev.warp.Warp-Stable",
     "co.zeit.hyper",
     "org.tabby",
@@ -57,6 +58,8 @@ const TERMINALS: &[&str] = &[
     "com.microsoft.VSCodeInsiders",
     "com.todesktop.230313mzl4w4u92", // Cursor
     "com.exafunction.windsurf",
+    "com.google.antigravity",
+    "dev.zed.Zed",
 ];
 
 /// Also their beta versions, whose names go on after these
@@ -69,10 +72,19 @@ const BROWSERS: &[&str] = &[
     "com.operasoftware.Opera",
     "com.coccoc.Coccoc",
     "company.thebrowser.Browser", // Arc
+    "company.thebrowser.dia",
+    "ai.perplexity.comet",
+    "com.openai.atlas",
+    "net.imput.helium",
     "org.chromium.Chromium",
     "org.mozilla.firefox",
     "app.zen-browser.zen",
+    "io.gitlab.librewolf-community.librewolf",
+    "net.waterfox.waterfox",
 ];
+
+/// Completes in every cell, from those above
+const EXCEL: &str = "com.microsoft.Excel";
 
 /// Completes like an address bar, and has no pages
 const SPOTLIGHT: &str = "com.apple.Spotlight";
@@ -93,7 +105,7 @@ fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> 
             address_bar: !in_page(),
             type_over: false,
         }
-    } else if bundle == SPOTLIGHT {
+    } else if bundle == SPOTLIGHT || bundle == EXCEL {
         Style {
             pace: WEB,
             address_bar: true,
@@ -118,24 +130,33 @@ fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> 
 thread_local! {
     /// Of the field typed in, until another one may have the focus
     static STYLE: RefCell<Option<Style>> = const { RefCell::new(None) };
+    /// How often to ask again when macOS doesn't say which field has the focus
+    static TRIES: Cell<u8> = const { Cell::new(0) };
 }
+
+/// Spotlight may not know it yet at its first letters, and some apps never do
+const MOST_TRIES: u8 = 3;
 
 /// A click, Tab, ⌘L, another app...
 pub fn field_may_have_changed() {
     STYLE.set(None);
+    TRIES.set(MOST_TRIES);
 }
 
 pub fn style() -> Style {
     if let Some(style) = STYLE.with_borrow(|style| *style) {
         return style;
     }
-    let style = find_style();
-    STYLE.set(Some(style));
+    let element = focused_element();
+    let tries = TRIES.get().saturating_sub(element.is_none() as u8);
+    TRIES.set(tries);
+    let known = element.is_some() || tries == 0;
+    let style = find_style(element);
+    STYLE.set(known.then_some(style));
     style
 }
 
-fn find_style() -> Style {
-    let element = focused_element();
+fn find_style(element: Option<CFRetained<AXUIElement>>) -> Style {
     // Spotlight takes keys without being in front
     let app = element
         .as_deref()
@@ -275,6 +296,7 @@ mod tests {
             assert!(!style_of(browser, false, || true).address_bar);
         }
         assert!(style_of(SPOTLIGHT, false, || true).address_bar);
+        assert!(style_of(EXCEL, false, || true).address_bar);
         assert!(style_of(SIRI, false, || true).type_over);
         assert!(!style_of("com.tinyspeck.slackmacgap", true, || false).address_bar);
     }

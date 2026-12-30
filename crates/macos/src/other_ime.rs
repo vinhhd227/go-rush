@@ -9,6 +9,8 @@ fn name_of(app: &str) -> Option<&'static str> {
         "evkey" => Some("EVKey"),
         "openkey" => Some("OpenKey"),
         "gotiengviet" => Some("GoTiengViet"),
+        "xkey" => Some("XKey"),
+        "phtv" => Some("PHTV"),
         _ => None,
     }
 }

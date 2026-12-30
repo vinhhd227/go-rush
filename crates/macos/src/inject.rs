@@ -22,7 +22,8 @@ const LEFT: CGKeyCode = 123;
 const SHIFT_ARROW: CGEventFlags = CGEventFlags(
     CGEventFlags::MaskShift.0 | CGEventFlags::MaskSecondaryFn.0 | CGEventFlags::MaskNumericPad.0,
 );
-/// How much text one key event can carry, in UTF-16 units
+/// How much text one key event can carry, in UTF-16 units. Some apps only read its first character:
+/// Illustrator, TeXstudio, Google Docs in Safari.
 const MOST_UNITS: usize = 20;
 /// macOS turns off a tap that holds a key for about a second
 const LONGEST_WAIT: Duration = Duration::from_millis(400);
@@ -66,8 +67,10 @@ fn plan(style: Style, backspaces: u8, text: &[char]) -> Vec<Step> {
         steps.push(Step::Wait(pace.before_text));
     }
     let mut chunk: Vec<u16> = Vec::new();
+    // Typing over is only for Siri AI, which takes it all at once
+    let most = if style.type_over { MOST_UNITS } else { 1 };
     for c in text {
-        if chunk.len() + c.len_utf16() > MOST_UNITS {
+        if !chunk.is_empty() && chunk.len() + c.len_utf16() > most {
             steps.push(Step::Text(std::mem::take(&mut chunk)));
             steps.push(Step::Wait(pace.text));
         }
@@ -151,7 +154,10 @@ mod tests {
     #[test]
     fn erases_then_types() {
         let steps = plan(Style::default(), 2, &['ế', 't']);
-        assert_eq!(steps, [Step::Backspace, Step::Backspace, text("ết")]);
+        assert_eq!(
+            steps,
+            [Step::Backspace, Step::Backspace, text("ế"), text("t")]
+        );
         assert_eq!(plan(ADDRESS_BAR, 0, &['a']), [text("a")]);
     }
 
@@ -186,8 +192,15 @@ mod tests {
     #[test]
     fn long_text_is_cut_between_characters() {
         let long: Vec<char> = "a".repeat(19).chars().chain(['😀', 'b']).collect();
-        let steps = plan(Style::default(), 0, &long);
-        assert_eq!(steps, [text(&"a".repeat(19)), text("😀b")]);
+        let style = Style {
+            type_over: true,
+            ..Style::default()
+        };
+        assert_eq!(plan(style, 0, &long), [text(&"a".repeat(19)), text("😀b")]);
+        assert_eq!(
+            plan(Style::default(), 0, &['😀', 'b']),
+            [text("😀"), text("b")]
+        );
     }
 
     #[test]

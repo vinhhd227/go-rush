@@ -36,6 +36,8 @@ struct State {
     app: RefCell<Option<String>>,
     /// The keyboard of macOS that composes by itself, if one is chosen
     composing: RefCell<Option<String>>,
+    /// An app keeps the keyboard to itself
+    locked: Cell<bool>,
     told_not_saved: Cell<bool>,
     /// By the clock, which unlike `Instant` goes on while the computer sleeps
     next_update_check: Cell<SystemTime>,
@@ -93,6 +95,10 @@ define_class!(
         #[unsafe(method(tick:))]
         fn tick(&self, _timer: &NSTimer) {
             self.follow_permission();
+            let locked = input_source::locked();
+            if self.ivars().locked.replace(locked) != locked {
+                self.refresh();
+            }
             if SystemTime::now() >= self.ivars().next_update_check.get() {
                 let next = SystemTime::now() + NEXT_UPDATE_CHECKS;
                 self.ivars().next_update_check.set(next);
@@ -228,6 +234,7 @@ impl Typing {
             ],
             app: RefCell::default(),
             composing: RefCell::default(),
+            locked: Cell::new(false),
             told_not_saved: Cell::new(false),
             next_update_check: Cell::new(SystemTime::now() + FIRST_UPDATE_CHECK),
         });
@@ -341,11 +348,14 @@ impl Typing {
         let settings = settings();
         let typing = tap::installed();
         let composing = self.ivars().composing.borrow();
-        let works = typing && composing.is_none();
+        let locked = self.ivars().locked.get();
+        let works = typing && composing.is_none() && !locked;
         let mode = if !typing {
             "macOS chưa cho phép gõ".to_owned()
         } else if composing.is_some() {
             "đang nhường bàn phím của macOS".to_owned()
+        } else if locked {
+            "macOS đang khóa bàn phím vì ô mật khẩu".to_owned()
         } else if settings.vietnamese {
             format!("Tiếng Việt ({})", settings.method.name())
         } else {
@@ -400,6 +410,14 @@ impl Typing {
         } else if let Some(name) = composing {
             add(&format!("Bàn phím “{name}” tự ghép chữ"), None, false);
             add("Chọn ABC hoặc U.S. để dùng Gõ Rush", None, false);
+            separator();
+        } else if self.ivars().locked.get() {
+            add("macOS đang khóa bàn phím vì ô mật khẩu", None, false);
+            add(
+                "Không ở ô mật khẩu mà vẫn thấy dòng này: thoát app giữ khóa",
+                None,
+                false,
+            );
             separator();
         }
         let hotkey = crate::settings::hotkey_name(settings.hotkey);
