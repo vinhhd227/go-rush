@@ -86,10 +86,10 @@ const BROWSERS: &[&str] = &[
 /// Completes in every cell, from those above
 const EXCEL: &str = "com.microsoft.Excel";
 
-/// What drops the completion of an address bar is not enough here: some Backspaces still remove no
-/// letter, as measured on macOS 26.7 and 27.3.
+/// Completes again after every Backspace, as measured on macOS 15.8 and 26.7: "caif" gives "caài"
+/// with what drops the completion of an address bar, and also with typing over the old letters alone
 const SPOTLIGHT: &str = "com.apple.Spotlight";
-/// Siri AI, which shows Spotlight since macOS 27
+/// Siri AI, which shows Spotlight since macOS 27. Typing over is enough there, as measured on 27.3.
 const SIRI: &str = "com.apple.campo";
 
 /// `in_page` can be slow to find out, so it is only asked when needed
@@ -114,7 +114,7 @@ fn style_of(bundle: &str, is_electron: bool, in_page: impl FnOnce() -> bool) -> 
     } else if bundle == SPOTLIGHT || bundle == SIRI {
         Style {
             pace: WEB,
-            address_bar: false,
+            address_bar: bundle == SPOTLIGHT,
             type_over: true,
         }
     } else if is_electron {
@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn only_browsers_and_excel_complete() {
+    fn some_fields_complete() {
         for browser in [
             "com.apple.Safari",
             "com.google.Chrome.beta",
@@ -295,9 +295,11 @@ mod tests {
             assert!(style_of(browser, false, || false).address_bar);
             assert!(!style_of(browser, false, || true).address_bar);
         }
-        assert!(style_of(SPOTLIGHT, false, || true).type_over);
+        let spotlight = style_of(SPOTLIGHT, false, || true);
+        assert!(spotlight.address_bar && spotlight.type_over);
         assert!(style_of(EXCEL, false, || true).address_bar);
-        assert!(style_of(SIRI, false, || true).type_over);
+        let siri = style_of(SIRI, false, || true);
+        assert!(!siri.address_bar && siri.type_over);
         assert!(!style_of("com.tinyspeck.slackmacgap", true, || false).address_bar);
     }
 

@@ -41,12 +41,19 @@ enum Step {
 /// removes that character. Without it the first Backspace would only remove the completion:
 /// "tungf" gives "tuùng".
 ///
-/// Typing over a selection needs no Backspace that a completion could take.
+/// Typing over a selection needs no Backspace that a completion could take. Spotlight needs both: it
+/// completes again as soon as the character is gone.
 fn plan(style: Style, backspaces: u8, text: &[char]) -> Vec<Step> {
     let pace = style.pace;
     let mut steps = Vec::new();
+    let drop_completion = backspaces > 0 && style.address_bar;
+    if drop_completion {
+        steps.push(Step::Text(units(&[PLACEHOLDER])));
+        steps.push(Step::Wait(pace.backspace));
+    }
+    let erased = backspaces as usize + drop_completion as usize;
     if backspaces > 0 && style.type_over {
-        for _ in 0..backspaces {
+        for _ in 0..erased {
             steps.push(Step::SelectLeft);
             steps.push(Step::Wait(pace.backspace));
         }
@@ -55,12 +62,7 @@ fn plan(style: Style, backspaces: u8, text: &[char]) -> Vec<Step> {
         }
         steps.push(Step::Wait(pace.before_text));
     } else if backspaces > 0 {
-        let drop_completion = style.address_bar;
-        if drop_completion {
-            steps.push(Step::Text(units(&[PLACEHOLDER])));
-            steps.push(Step::Wait(pace.backspace));
-        }
-        for _ in 0..backspaces as usize + drop_completion as usize {
+        for _ in 0..erased {
             steps.push(Step::Backspace);
             steps.push(Step::Wait(pace.backspace));
         }
@@ -187,6 +189,20 @@ mod tests {
         );
         assert_eq!(plan(style, 1, &[]), [Step::SelectLeft, Step::Backspace]);
         assert_eq!(plan(style, 0, &['a']), [text("a")]);
+
+        let spotlight = Style {
+            type_over: true,
+            ..ADDRESS_BAR
+        };
+        assert_eq!(
+            plan(spotlight, 1, &['ù']),
+            [
+                text("\u{202F}"),
+                Step::SelectLeft,
+                Step::SelectLeft,
+                text("ù")
+            ]
+        );
     }
 
     #[test]
