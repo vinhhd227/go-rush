@@ -31,13 +31,24 @@ impl Pace {
     }
 }
 
+/// Where the app completes what is typed and keeps the completion selected, so that the first
+/// Backspace only removes that: "tungf" gives "tuùng"
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Completes {
+    #[default]
+    Nowhere,
+    /// The address bar of a browser
+    OutsidePages,
+    /// The cells of a spreadsheet, from those above
+    Everywhere,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Style {
     pub pace: Pace,
-    /// A browser. Its address bar completes what is typed and keeps the completion selected, so
-    /// the first Backspace only removes that: "tungf" gives "tuùng".
-    pub has_address_bar: bool,
+    pub completes: Completes,
 }
+
 /// They read keys once per frame
 const TERMINAL: Pace = Pace::millis(8, 25, 8);
 /// Shells take a whole burst, but programs that read keys themselves (OpenCode, Claude Code) would
@@ -68,6 +79,9 @@ const TERMINALS: &[&str] = &[
     "code - insiders.exe",
     "cursor.exe",
     "windsurf.exe",
+    "antigravity.exe",
+    "antigravity ide.exe",
+    "zed.exe",
 ];
 
 const CHROMIUM: &[&str] = &[
@@ -112,7 +126,12 @@ fn style_of(path: &str, window_class: &str, focus_class: &str) -> Style {
     } else if CHROMIUM.contains(&exe) || FIREFOX.contains(&exe) || named_browser {
         Style {
             pace: WEB,
-            has_address_bar: true,
+            completes: Completes::OutsidePages,
+        }
+    } else if exe == "excel.exe" {
+        Style {
+            pace: WEB,
+            completes: Completes::Everywhere,
         }
     } else if window_class.starts_with("Chrome_") || focus_class.starts_with("Chrome_") {
         // Electron (Zalo, Slack, Discord...) and WebView2
@@ -176,6 +195,22 @@ fn tuned_pace() -> Option<Pace> {
     let file = std::fs::read_to_string(std::env::var_os("GORUSH_TEST_PACE")?).ok()?;
     let mut waits = file.split_whitespace().filter_map(|n| n.parse().ok());
     Some(Pace::millis(waits.next()?, waits.next()?, waits.next()?))
+}
+
+/// Whether Alt shows letters to press one after the other: Alt, E, S, V
+pub fn has_key_tips() -> bool {
+    const OFFICE: &[&str] = &[
+        "excel.exe",
+        "winword.exe",
+        "powerpnt.exe",
+        "outlook.exe",
+        "onenote.exe",
+        "msaccess.exe",
+        "visio.exe",
+    ];
+    // SAFETY: no pointers involved
+    let path = exe_path(unsafe { GetForegroundWindow() }).to_lowercase();
+    OFFICE.contains(&path.rsplit('\\').next().unwrap_or_default())
 }
 
 fn focused_window(window: HWND) -> HWND {
@@ -244,11 +279,19 @@ mod tests {
         let style = |path| style_of(path, FRAME, FRAME);
         for path in [EDGE, r"C:\x\firefox.exe", COCCOC] {
             assert_eq!(style(path).pace, WEB);
-            assert!(style(path).has_address_bar);
+            assert_eq!(style(path).completes, Completes::OutsidePages);
         }
         let zalo = style(r"C:\x\Zalo.exe");
         assert_eq!(zalo.pace, WEB);
-        assert!(!zalo.has_address_bar);
+        assert_eq!(zalo.completes, Completes::Nowhere);
+    }
+
+    #[test]
+    fn excel_completes_in_every_cell() {
+        let style = style_of(r"C:\x\EXCEL.EXE", "XLMAIN", "EXCEL7");
+        assert_eq!(style.completes, Completes::Everywhere);
+        // The placeholder is not part of a burst
+        assert!(!style.pace.is_burst());
     }
 
     #[test]

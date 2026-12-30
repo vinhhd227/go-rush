@@ -11,6 +11,8 @@ fn name_of(exe: &str) -> Option<&'static str> {
         "evkey.exe" | "evkey32.exe" | "evkey64.exe" => Some("EVKey"),
         "openkey.exe" | "openkey32.exe" | "openkey64.exe" => Some("OpenKey"),
         "gotiengviet.exe" => Some("GoTiengViet"),
+        "vkey.exe" | "vkeyclassic.exe" => Some("VKey"),
+        "funput.exe" => Some("Funput"),
         "ngosen-tray.exe" => Some("Ngó Sen"),
         _ => None,
     }

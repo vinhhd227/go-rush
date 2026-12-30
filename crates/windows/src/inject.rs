@@ -14,7 +14,7 @@ use std::time::Duration;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::{KBDLLHOOKSTRUCT, LLKHF_EXTENDED};
 
-use crate::apps::{Pace, Style};
+use crate::apps::{Completes, Pace, Style};
 use crate::{browser, keymap};
 
 /// Marks our own events so the hook lets them through ("GRSH")
@@ -22,6 +22,9 @@ pub const TAG: usize = 0x4752_5348;
 
 /// A narrow no-break space: address bars don't complete anything after it
 const PLACEHOLDER: char = '\u{202F}';
+
+/// Of Backspace: remote desktops pass on scan codes, not virtual keys
+const SCAN_BACK: u16 = 0x0E;
 
 /// Jobs queued or being sent
 static PENDING: AtomicUsize = AtomicUsize::new(0);
@@ -193,20 +196,24 @@ fn run(job: &Job) {
                     pause(wait);
                 })
             };
-            let in_address_bar = || style.has_address_bar && !browser::focus_in_page(job.field);
-            let _ = replace_slowly(style.pace, *backspaces, text, in_address_bar, step);
+            let completes = || match style.completes {
+                Completes::Nowhere => false,
+                Completes::OutsidePages => !browser::focus_in_page(job.field),
+                Completes::Everywhere => true,
+            };
+            let _ = replace_slowly(style.pace, *backspaces, text, completes, step);
         }
     }
 }
 
-/// `in_address_bar` can be slow to find out, so it is only asked when needed. There, typing a
+/// `completes` can be slow to find out, so it is only asked when needed. In such a field, typing a
 /// character replaces the selected completion, and one more Backspace removes that character. In a
 /// page a full field would refuse the character, and the extra Backspace delete a letter.
 fn replace_slowly(
     pace: Pace,
     backspaces: u8,
     text: &[char],
-    in_address_bar: impl Fn() -> bool,
+    completes: impl Fn() -> bool,
     step: impl Fn(&[INPUT], Duration) -> Option<()>,
 ) -> Option<()> {
     let Pace {
@@ -215,7 +222,7 @@ fn replace_slowly(
         character,
     } = pace;
     if backspaces > 0 {
-        let drop_completion = in_address_bar();
+        let drop_completion = completes();
         if drop_completion {
             step(&burst(0, &[PLACEHOLDER], None), backspace)?;
         }
@@ -254,8 +261,8 @@ fn event(vk: u16, scan: u16, flags: u32) -> INPUT {
 fn burst(backspaces: u8, text: &[char], resend: Option<Key>) -> Vec<INPUT> {
     let mut inputs = Vec::with_capacity(2 * (backspaces as usize + text.len()) + 1);
     for _ in 0..backspaces {
-        inputs.push(event(VK_BACK, 0, 0));
-        inputs.push(event(VK_BACK, 0, KEYEVENTF_KEYUP));
+        inputs.push(event(VK_BACK, SCAN_BACK, 0));
+        inputs.push(event(VK_BACK, SCAN_BACK, KEYEVENTF_KEYUP));
     }
     for c in text {
         for &unit in c.encode_utf16(&mut [0; 2]).iter() {
@@ -304,8 +311,8 @@ mod tests {
         assert_eq!(
             keys(&burst(1, &['ế', '😀'], Some(comma))),
             [
-                (VK_BACK, 0, false),
-                (VK_BACK, 0, true),
+                (VK_BACK, SCAN_BACK, false),
+                (VK_BACK, SCAN_BACK, true),
                 (0, 'ế' as u16, false),
                 (0, 'ế' as u16, true),
                 (0, 0xD83D, false),
@@ -318,13 +325,13 @@ mod tests {
     }
 
     /// The keys pressed, one entry per step; stops as if the focus moved after `limit` steps
-    fn steps(in_address_bar: bool, limit: usize) -> Vec<(u16, u16)> {
+    fn steps(completes: bool, limit: usize) -> Vec<(u16, u16)> {
         let sent = RefCell::new(Vec::new());
         let _ = replace_slowly(
             Pace::default(),
             2,
             &['ệ', 't'],
-            || in_address_bar,
+            || completes,
             |inputs, _| {
                 let mut sent = sent.borrow_mut();
                 (sent.len() < limit).then(|| {
@@ -338,7 +345,7 @@ mod tests {
 
     #[test]
     fn slow_apps_get_one_character_at_a_time() {
-        let back = (VK_BACK, 0);
+        let back = (VK_BACK, SCAN_BACK);
         let typed = |c: char| (0, c as u16);
         assert_eq!(steps(false, 99), [back, back, typed('ệ'), typed('t')]);
         assert_eq!(
@@ -349,6 +356,6 @@ mod tests {
 
     #[test]
     fn stops_when_the_focus_moves() {
-        assert_eq!(steps(false, 1), [(VK_BACK, 0)]);
+        assert_eq!(steps(false, 1), [(VK_BACK, SCAN_BACK)]);
     }
 }

@@ -44,6 +44,12 @@ pub fn engine_key(vk: u16) -> Option<u16> {
     })
 }
 
+/// Changes the text or moves the caret, unlike the unassigned keys that some programs send to keep
+/// the computer awake or a menu closed
+pub fn edits_text(vk: u16) -> bool {
+    engine_key(vk).is_some() || matches!(vk, VK_PACKET | VK_DELETE | VK_HOME | VK_END)
+}
+
 /// Modifier and lock keys: they type nothing and don't move the caret
 pub fn is_state_key(vk: u16) -> bool {
     matches!(
@@ -68,6 +74,16 @@ pub fn is_state_key(vk: u16) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_that_do_nothing_edit_no_text() {
+        for vk in [VK_A, VK_BACK, VK_PACKET, VK_HOME] {
+            assert!(edits_text(vk));
+        }
+        for vk in [0xE8, VK_F15, VK_LSHIFT, VK_VOLUME_UP] {
+            assert!(!edits_text(vk));
+        }
+    }
 
     #[test]
     fn letters_and_digits_match_their_characters() {

@@ -26,6 +26,7 @@ thread_local! {
     static TOGGLE_HELD: Cell<u16> = const { Cell::new(0) };
     /// Modifier keys held, one bit per entry of `MODIFIERS`
     static HELD: Cell<u8> = const { Cell::new(0) };
+    static KEY_TIPS: Cell<KeyTips> = const { Cell::new(KeyTips { alt: false, since: None }) };
     static FOCUSED: Cell<HWND> = const { Cell::new(null_mut()) };
     /// The keyboard and the mouse hook
     static INPUT_HOOKS: Cell<[HHOOK; 2]> = const { Cell::new([null_mut(); 2]) };
@@ -48,6 +49,46 @@ const MODIFIERS: [u16; 8] = [
     VK_LWIN,
     VK_RWIN,
 ];
+
+/// Follows the letters that Office shows after Alt. They are commands: "ES" of Alt, E, S, V must not
+/// become "É".
+#[derive(Clone, Copy, Default)]
+struct KeyTips {
+    /// Alt is held, with nothing but letters and digits pressed since
+    alt: bool,
+    /// When the last of the keys came, in the milliseconds of `GetTickCount`
+    since: Option<u32>,
+}
+
+impl KeyTips {
+    /// Whoever takes longer between two keys has gone back to typing
+    const PATIENCE: u32 = 4000;
+
+    /// Whether this key press is one of the letters. `before` and `held` as in `modifiers`.
+    fn follow(
+        &mut self,
+        (vk, down): (u16, bool),
+        (before, held): (u8, u8),
+        now: u32,
+        shown_here: impl FnOnce() -> bool,
+    ) -> bool {
+        if matches!(vk, VK_MENU | VK_LMENU | VK_RMENU) {
+            let released = !down && self.alt && held == 0;
+            self.alt = down && (self.alt || before == 0);
+            self.since = (released && shown_here()).then_some(now);
+            return false;
+        }
+        if !down {
+            return false;
+        }
+        let letter = matches!(vk, VK_A..=VK_Z | VK_0..=VK_9);
+        self.alt &= letter;
+        let in_time = |since: u32| now.wrapping_sub(since) < Self::PATIENCE;
+        let follows = letter && held == 0 && self.since.is_some_and(in_time);
+        self.since = follows.then_some(now);
+        follows
+    }
+}
 
 /// Bits of the two Shift keys in `HELD`
 const SHIFTS: u8 = 0b0011_0000;
@@ -175,6 +216,9 @@ unsafe extern "system" fn focus_proc(
     if event == EVENT_OBJECT_FOCUS && object != OBJID_WINDOW && object != OBJID_CLIENT {
         return;
     }
+    if in_background(window) {
+        return;
+    }
     let previous = FOCUSED.replace(window);
     inject::field_may_have_changed();
     if event == EVENT_OBJECT_FOCUS && previous == window {
@@ -190,6 +234,23 @@ unsafe extern "system" fn focus_proc(
     }
     with_session(Session::forget_word);
 }
+
+/// Some programs, such as screen recorders, move the focus among their own windows while the user
+/// types in another one
+fn in_background(window: HWND) -> bool {
+    // SAFETY: a stale window handle only makes the calls fail
+    unsafe {
+        let front = GetForegroundWindow();
+        if front.is_null() || GetAncestor(window, GA_ROOT) == front {
+            return false;
+        }
+        let (mut process, mut in_front) = (0, 0);
+        GetWindowThreadProcessId(window, &mut process);
+        GetWindowThreadProcessId(front, &mut in_front);
+        process != in_front
+    }
+}
+
 /// A click moves the caret, often without any focus event
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     called();
@@ -200,6 +261,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         )
     {
         inject::field_may_have_changed();
+        KEY_TIPS.take();
         with_session(Session::clicked);
     }
     CallNextHookEx(null_mut(), code, wparam, lparam)
@@ -244,10 +306,22 @@ fn swallow(key: &KBDLLHOOKSTRUCT, down: bool) -> bool {
     let vk = key.vkCode as u16;
     let (before, held) = modifiers(vk, down);
     if is_injected(key) {
+        if down && keymap::edits_text(vk) {
+            // A text expander or a remapped key: the word is no longer what we think
+            inject::field_may_have_changed();
+            with_session(Session::forget_word);
+        }
         return false;
     }
     if with_session(|session| session.modifiers_changed(named(before), named(held))) {
         post_toggle();
+    }
+    let mut key_tips = KEY_TIPS.get();
+    let is_key_tip = key_tips.follow((vk, down), (before, held), key.time, apps::has_key_tips);
+    KEY_TIPS.set(key_tips);
+    if is_key_tip {
+        with_session(Session::forget_word);
+        return false;
     }
     if !down {
         if vk == TOGGLE_HELD.get() {
@@ -291,6 +365,7 @@ fn swallow(key: &KBDLLHOOKSTRUCT, down: bool) -> bool {
         }
         Reaction::Toggle => {
             TOGGLE_HELD.set(vk);
+            KEY_TIPS.take();
             if press.mods.alt {
                 inject::keep_menu_closed();
             }
@@ -357,6 +432,41 @@ mod tests {
         // Around the time when the clock starts over
         assert!(missed(1_000, u32::MAX - 1_000));
         assert!(!missed(u32::MAX - 1_000, 1_000));
+    }
+
+    #[test]
+    fn letters_after_alt_are_commands() {
+        const ALT: u8 = 0b0000_0100;
+        let tap_alt = |tips: &mut KeyTips, now, office: bool| {
+            tips.follow((VK_LMENU, true), (0, ALT), now, || office);
+            tips.follow((VK_LMENU, false), (ALT, 0), now, || office);
+        };
+        let press = |tips: &mut KeyTips, vk, now| tips.follow((vk, true), (0, 0), now, || true);
+
+        let mut tips = KeyTips::default();
+        assert!(!press(&mut tips, VK_E, 0));
+        tap_alt(&mut tips, 100, true);
+        for (vk, now) in [(VK_E, 500), (VK_S, 3000), (VK_V, 6000)] {
+            assert!(press(&mut tips, vk, now));
+        }
+        assert!(!press(&mut tips, VK_RETURN, 6100));
+        assert!(!press(&mut tips, VK_E, 6200));
+
+        // Alt+H, then letters
+        tips.follow((VK_LMENU, true), (0, ALT), 7000, || true);
+        assert!(!tips.follow((VK_H, true), (ALT, ALT), 7010, || true));
+        tips.follow((VK_LMENU, false), (ALT, 0), 7020, || true);
+        assert!(press(&mut tips, VK_W, 7100));
+
+        // After a pause, in other apps, and after Alt+Tab
+        tap_alt(&mut tips, 8000, true);
+        assert!(!press(&mut tips, VK_E, 13_000));
+        tap_alt(&mut tips, 14_000, false);
+        assert!(!press(&mut tips, VK_E, 14_100));
+        tips.follow((VK_LMENU, true), (0, ALT), 15_000, || true);
+        tips.follow((VK_TAB, true), (ALT, ALT), 15_010, || true);
+        tips.follow((VK_LMENU, false), (ALT, 0), 15_020, || true);
+        assert!(!press(&mut tips, VK_E, 15_100));
     }
 
     /// Presses a key that means nothing and answers the hooks
