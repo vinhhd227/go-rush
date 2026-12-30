@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>io.github.vinhhd227.GoRush</name>
+  <description>Gõ Rush</description>
+  <exec>/usr/libexec/gorush-ibus</exec>
+  <version>0.1.0-beta.4</version>
+  <author>vinhhd227</author>
+  <license>MIT</license>
+  <homepage>https://github.com/vinhhd227/go-rush</homepage>
+  <textdomain>gorush</textdomain>
+  <engines>
+    <engine>
+      <name>gorush</name>
+      <longname>Gõ Rush</longname>
+      <description>Bộ gõ tiếng Việt</description>
+      <language>vi</language>
+      <license>MIT</license>
+      <author>vinhhd227</author>
+      <icon></icon>
+      <layout>default</layout>
+      <symbol>V</symbol>
+      <rank>50</rank>
+    </engine>
+  </engines>
+</component>

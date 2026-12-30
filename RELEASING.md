@@ -1,6 +1,6 @@
 # Phát hành
 
-1. Đổi phiên bản trong `Cargo.toml` của `engine`, `app`, `windows`, `macos` và trong `crates/windows/res/gorush.rc`.
+1. Đổi phiên bản trong `Cargo.toml` của `engine`, `app`, `windows`, `macos`, `linux`, trong `crates/windows/res/gorush.rc` và `crates/linux/res/gorush.xml`.
 2. Đóng gói, kết quả nằm ở `target/dist/<phiên bản>`:
    - Windows: chạy `scripts/package.ps1` bằng PowerShell 7, tạo file `.zip` và manifest cho WinGet.
    - macOS: chạy `scripts/package-macos.sh`, tạo file `.dmg` và `.zip`. Cần cả hai target:

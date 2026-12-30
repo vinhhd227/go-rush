@@ -89,7 +89,7 @@ Hạn chế hiện tại: từ đứng đầu câu chưa có ngữ cảnh nên v
 | Kiểm tra và cài bản cập nhật | ✓ | ✓ (từ beta 3 trở về trước phải cấp lại quyền một lần) |
 | Trang chẩn đoán lỗi gõ | ✓ | Chưa có |
 
-Linux chưa được hỗ trợ.
+Bản Linux đang làm: engine cho IBus trong `crates/linux` đã gõ được, chưa có gói cài và cửa sổ cài đặt.
 
 Biểu tượng trạng thái: <img src="assets/tray-vi.svg" alt="V màu cam" width="20" height="20"> đang gõ tiếng Việt, <img src="assets/tray-en.svg" alt="E màu xanh" width="20" height="20"> đang gõ tiếng Anh.
 
@@ -131,6 +131,7 @@ khỏi danh sách quyền rồi thêm lại. Để tránh việc này, có thể
 | `crates/app` | Logic dùng chung cho mọi nền tảng, không gọi API của hệ điều hành |
 | `crates/windows` | Keyboard hook, gửi phím, khay hệ thống, cửa sổ cài đặt Win32, cập nhật |
 | `crates/macos` | Event tap, gửi phím, thanh menu, cửa sổ cài đặt AppKit, cập nhật |
+| `crates/linux` | Engine cho IBus |
 | `scripts` | Đóng gói, kiểm thử, tạo từ điển |
 | `licenses` | Phần viết tay của `THIRD-PARTY.txt` |
 
@@ -160,6 +161,16 @@ cargo run --release -p gorush-windows --example typing_check -- target/release/G
 
 Trên Windows có thể thêm `box options terminal edge firefox` vào cuối lệnh để chọn nơi kiểm thử. `terminal` cần Windows Terminal và PowerShell 7;
 `edge` và `firefox` dùng profile tạm.
+
+Bản Linux được gõ thử trong Docker, trên màn hình ảo X11 và Wayland. Chỉ cần Docker, chạy được từ mọi hệ điều hành:
+
+```sh
+docker build -t gorush-linux-check -f scripts/checks/linux/Dockerfile .
+docker run --rm gorush-linux-check
+```
+
+GitHub Actions chạy các bài gõ thử này trên cả ba hệ mỗi khi đẩy lên `main` và ở mỗi pull request, xem
+[check.yml](.github/workflows/check.yml).
 
 Quy trình phát hành: [RELEASING.md](RELEASING.md).
 

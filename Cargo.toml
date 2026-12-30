@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/engine", "crates/app", "crates/macos", "crates/windows"]
+members = ["crates/engine", "crates/app", "crates/linux", "crates/macos", "crates/windows"]
 
 [profile.release]
 opt-level = "z"

@@ -2,7 +2,7 @@ name: Check
 
 on:
   push:
-    branches: [main, ci-test]
+    branches: [main, ci-test, linux]
   pull_request:
   workflow_dispatch:
 
@@ -21,6 +21,9 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup update stable && rustup default stable
       - run: cargo test --workspace --exclude gorush-windows
+      - run: docker build -t gorush-linux-check -f scripts/checks/linux/Dockerfile .
+      - name: Type into a text box, on X11 and Wayland
+        run: docker run --rm gorush-linux-check
 
   windows:
     runs-on: windows-2025

@@ -1,5 +1,5 @@
 //! Writes THIRD-PARTY.txt: licenses/intro.txt, then the license of every library that ends up in
-//! Gõ Rush for Windows or macOS, as Cargo knows them, and that of Rust's own. To be run after any change to Cargo.lock:
+//! Gõ Rush for Windows, macOS or Linux, as Cargo knows them, and that of Rust's own. To be run after any change to Cargo.lock:
 //!
 //!     cargo run -p gorush-app --example third_party
 //!
@@ -17,12 +17,17 @@ const FILE: &str = "THIRD-PARTY.txt";
 const INTRO: &str = "licenses/intro.txt";
 
 /// The systems, with the crate and the targets of each
-const SYSTEMS: [(&str, &str, &[&str]); 2] = [
+const SYSTEMS: [(&str, &str, &[&str]); 3] = [
     ("Windows", "gorush-windows", &["x86_64-pc-windows-msvc"]),
     (
         "macOS",
         "gorush-macos",
         &["aarch64-apple-darwin", "x86_64-apple-darwin"],
+    ),
+    (
+        "Linux",
+        "gorush-linux",
+        &["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"],
     ),
 ];
 
@@ -84,7 +89,7 @@ fn run(check: bool) -> Result<String> {
         file += &format!("\n{}\n{}\n{text}\n", "-".repeat(72), names(users));
     }
     file += &format!(
-        "\n{}\nWindows, macOS: thư viện chuẩn của Rust\n\n{}\n",
+        "\n{}\nLinux, Windows, macOS: thư viện chuẩn của Rust\n\n{}\n",
         "-".repeat(72),
         tidy(&read(RUST)?)
     );
@@ -102,6 +107,26 @@ fn run(check: bool) -> Result<String> {
             "{FILE} đã cũ. Chạy: cargo run -p gorush-app --example third_party"
         ))
     }
+}
+
+/// The names and versions of all that is linked into this package. `cargo metadata` can't tell: it
+/// also counts what a library only needs for its own macros.
+fn linked(package: &str, target: &str) -> Result<HashSet<String>> {
+    let output = Command::new(env::var_os("CARGO").unwrap_or("cargo".into()))
+        .args(["tree", "--locked", "--package", package, "--target", target])
+        .args(["--edges", "normal,no-proc-macro", "--prefix", "none"])
+        .args(["--format", "{p}"])
+        .output()
+        .map_err(|error| format!("cargo tree: {error}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+    }
+    let name_and_version = |line: &str| {
+        let mut words = line.split(' ');
+        Some(format!("{} {}", words.next()?, words.next()?))
+    };
+    let tree = String::from_utf8_lossy(&output.stdout);
+    Ok(tree.lines().filter_map(name_and_version).collect())
 }
 
 /// What is linked into this package, its own crates left out. Build scripts and procedural macros
@@ -128,6 +153,7 @@ fn libraries(package: &str, target: &str) -> Result<Vec<Value>> {
         .values()
         .find(|found| string(found, "name") == package)
         .ok_or_else(|| format!("Không có {package}"))?;
+    let linked = linked(package, target)?;
     let mut waiting = vec![string(first, "id")];
     let mut seen = HashSet::new();
     let mut found = Vec::new();
@@ -136,7 +162,12 @@ fn libraries(package: &str, target: &str) -> Result<Vec<Value>> {
         let is_macro = array(&package["targets"])
             .flat_map(|target| array(&target["kind"]))
             .any(|kind| kind == "proc-macro");
-        if is_macro || !seen.insert(id) {
+        let name = format!(
+            "{} v{}",
+            string(package, "name"),
+            string(package, "version")
+        );
+        if is_macro || !linked.contains(&name) || !seen.insert(id) {
             continue;
         }
         if !package["source"].is_null() {

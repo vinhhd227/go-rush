@@ -178,6 +178,11 @@ impl Session {
         self.taken_back = false;
     }
 
+    /// How long the word being typed is, 0 between words
+    pub fn word_len(&self) -> usize {
+        self.engine.word_len()
+    }
+
     /// The app says that the focus moved inside its window. Clicks, Tab and shortcuts that do this
     /// are seen by themselves, and browsers say it late, in the middle of a word. Only a first
     /// letter is forgotten: it may have been a command, such as `c` to write a mail.
